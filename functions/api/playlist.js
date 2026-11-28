@@ -42,6 +42,7 @@ export async function onRequestGet({ request, env }) {
     tracks: grid ? state.tracks.slice(0, GRID_TRACKS) : state.tracks,
     ...(grid ? {} : { artists: state.artists }),
     updatedAt: state.updatedAt,
+    checkedAt: state.checkedAt ? new Date(state.checkedAt).toISOString() : null,
     ...extra,
   });
 
@@ -53,20 +54,23 @@ export async function onRequestGet({ request, env }) {
   const state = await store.get('state');
   if (state) {
     // inside-the-site click, or someone just checked: answer from the saved state
-    if (!wantsCheck || Date.now() - (state.checkedAt || 0) < MIN_GAP_MS) return shape(state);
+    if (!wantsCheck) return shape(state, { check: 'not asked (inside-the-site visit)' });
+    const ago = Math.round((Date.now() - (state.checkedAt || 0)) / 1000);
+    if (ago * 1000 < MIN_GAP_MS) return shape(state, { check: `skipped: last check was ${ago}s ago` });
     // fresh arrival: ask Spotify whether it changed; if Spotify is slow or refuses, use the saved state
     try {
-      return shape(await refresh(env, store, state));
+      const [next, result] = await refresh(env, store, state);
+      return shape(next, { check: result });
     } catch (err) {
       console.error('playlist check failed:', err.message);
-      return shape(state);
+      return shape(state, { check: `failed, showing saved copy: ${err.message}` });
     }
   }
 
   // nothing saved yet (first visit ever, or the cache was cleared): fetch now
   try {
-    const fresh = await refresh(env, store, null);
-    return shape(fresh);
+    const [fresh, result] = await refresh(env, store, null);
+    return shape(fresh, { check: result });
   } catch (err) {
     // 503, not 502: on ruined.us Cloudflare replaces a 502 with its own error page and hides the reason
     return json({ error: 'Could not load playlist.', reason: err.message }, 503, { 'Retry-After': '30' });
@@ -78,10 +82,14 @@ let refreshing = null;
 async function refresh(env, store, state) {
   if (refreshing) return refreshing;                       // one check at a time per server
   refreshing = (async () => {
-    if (await store.get('cooldown')) throw new Error('playlist 429: waiting for Spotify’s rate limit to lift');
+    const until = await store.get('cooldown');
+    if (until) {
+      const when = typeof until === 'number' && until > 1e12 ? ` until ${new Date(until).toISOString()}` : '';
+      throw new Error(`playlist 429: Spotify asked us to wait${when}`);
+    }
     if (await store.get('checking')) {
       // another server is already asking Spotify: reuse what we have, or let the visitor's page retry shortly
-      if (state) return state;
+      if (state) return [state, 'skipped: another server is checking right now'];
       throw new Error('busy: another visitor is loading the playlist, try again in a moment');
     }
     // claim the job with our own id, then make sure we actually won it
@@ -89,7 +97,7 @@ async function refresh(env, store, state) {
     await store.put('checking', me, 20);
     await new Promise((r) => setTimeout(r, 75 + Math.random() * 75));
     if ((await store.get('checking')) !== me) {
-      if (state) return state;
+      if (state) return [state, 'skipped: another server is checking right now'];
       throw new Error('busy: another visitor is loading the playlist, try again in a moment');
     }
     try {
@@ -99,17 +107,18 @@ async function refresh(env, store, state) {
       if (state && snapshot && snapshot === state.snapshotId) {
         const same = { ...state, checkedAt: Date.now() };
         await store.put('state', same, STATE_KEEP_SECONDS);
-        return same;
+        return [same, 'unchanged'];
       }
       const items = await getAllItems(playlistId, token);                // only when it changed
       const next = { ...build(items), snapshotId: snapshot, checkedAt: Date.now(), updatedAt: new Date().toISOString() };
       await store.put('state', next, STATE_KEEP_SECONDS);
-      return next;
+      return [next, state ? 'updated: the playlist had changed' : 'first load'];
     } catch (err) {
       memo = { token: null, expires: 0, key: '' };
       if (err.retryAfter) {
         // Spotify said how long to back off: don't call it again until then (capped at a day)
-        await store.put('cooldown', 1, Math.min(86400, Math.max(30, err.retryAfter)));
+        const secs = Math.min(86400, Math.max(30, err.retryAfter));
+        await store.put('cooldown', Date.now() + secs * 1000, secs);   // remember when the wait ends
       }
       throw err;
     } finally {
