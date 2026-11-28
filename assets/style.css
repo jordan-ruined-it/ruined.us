@@ -121,6 +121,7 @@ a { color: var(--ink); }
 .features { margin: 0 auto; padding: 0; max-width: 600px; list-style: none; display: flex; flex-direction: column; gap: 10px; font-size: 15px; line-height: 1.7; color: var(--ink-soft); }
 .features li { display: flex; gap: 12px; }
 .features li::before { content: '–'; color: var(--ink); }
+.download-row { display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .setup-steps { max-width: 600px; width: 100%; align-self: center; text-align: left; }
 .setup-steps strong { color: var(--ink); font-weight: 700; }
 .shot { display: block; width: 100%; height: auto; }
