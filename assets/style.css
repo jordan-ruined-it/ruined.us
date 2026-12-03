@@ -115,6 +115,9 @@ a { color: var(--ink); }
 .grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .tile--wide { grid-column: 1 / -1; aspect-ratio: 1420 / 1066; }
 .tile--static img { opacity: .55; }   /* same faded grey as the work grid; colour comes back on hover */
+/* cool shit: title sits in the top-left corner so the picture underneath stays visible */
+.tile--static { align-items: flex-start; justify-content: flex-start; }
+.tile--static .label { width: auto; max-width: calc(100% - 24px); align-items: flex-start; text-align: left; padding: 14px 18px; }
 @media (max-width: 640px) {
   .grid--3 { grid-template-columns: minmax(0, 1fr); }
 }
