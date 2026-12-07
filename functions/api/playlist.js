@@ -1,5 +1,6 @@
 // GET /api/playlist            whole playlist + artist list (info page)
 // GET /api/playlist?scope=grid  first 13 tracks (home page)
+// GET /api/playlist?scope=year  tracks added this year + their artists (unlisted page)
 //
 // The site keeps the latest playlist it has seen (the "state").
 // Requests WITHOUT ?check=1 (clicking around inside the site) are answered from
@@ -27,9 +28,12 @@ const GRID_TRACKS = 13;
 const SPOTIFY_TIMEOUT_MS = 6000;
 const MIN_GAP_MS = 60 * 1000;              // no new check within 1 minute of the last one
 const STATE_KEEP_SECONDS = 60 * 60 * 24 * 30;
+const STATE_VERSION = 2;                   // 2: tracks also carry every artist and the date added
+const TIME_ZONE = 'America/Los_Angeles';   // "this year" is the year in LA
 
 export async function onRequestGet({ request, env }) {
-  const grid = new URL(request.url).searchParams.get('scope') === 'grid';
+  const scope = new URL(request.url).searchParams.get('scope');
+  const grid = scope === 'grid';
   const cache = typeof caches !== 'undefined' ? caches.default : null;
   const key = (name) => new Request(new URL(`/api/playlist/_${name}`, request.url).toString());
   const store = {
@@ -38,7 +42,7 @@ export async function onRequestGet({ request, env }) {
       ? cache.put(key(name), new Response(JSON.stringify(value), { headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${seconds}` } })).catch(() => {})
       : Promise.resolve(),
   };
-  const shape = (state, extra = {}) => json({
+  const shape = (state, extra = {}) => scope === 'year' ? json({ ...thisYear(state), ...extra }) : json({
     tracks: grid ? state.tracks.slice(0, GRID_TRACKS) : state.tracks,
     ...(grid ? {} : { artists: state.artists }),
     updatedAt: state.updatedAt,
@@ -54,7 +58,8 @@ export async function onRequestGet({ request, env }) {
   const state = await store.get('state');
   if (state) {
     // inside-the-site click, or someone just checked: answer from the saved state
-    if (!wantsCheck) return shape(state, { check: 'not asked (inside-the-site visit)' });
+    const outdated = state.v !== STATE_VERSION;   // saved before tracks carried dates: rebuild once
+    if (!wantsCheck && !outdated) return shape(state, { check: 'not asked (inside-the-site visit)' });
     const ago = Math.round((Date.now() - (state.checkedAt || 0)) / 1000);
     if (ago * 1000 < MIN_GAP_MS) return shape(state, { check: `skipped: last check was ${ago}s ago` });
     // fresh arrival: ask Spotify whether it changed; if Spotify is slow or refuses, use the saved state
@@ -104,13 +109,13 @@ async function refresh(env, store, state) {
       const playlistId = env.SPOTIFY_PLAYLIST_ID || DEFAULT_PLAYLIST;
       const token = await getAccessToken(env);
       const snapshot = await getSnapshotId(playlistId, token);           // 1 small call
-      if (state && snapshot && snapshot === state.snapshotId) {
+      if (state && state.v === STATE_VERSION && snapshot && snapshot === state.snapshotId) {
         const same = { ...state, checkedAt: Date.now() };
         await store.put('state', same, STATE_KEEP_SECONDS);
         return [same, 'unchanged'];
       }
       const items = await getAllItems(playlistId, token);                // only when it changed
-      const next = { ...build(items), snapshotId: snapshot, checkedAt: Date.now(), updatedAt: new Date().toISOString() };
+      const next = { ...build(items), v: STATE_VERSION, snapshotId: snapshot, checkedAt: Date.now(), updatedAt: new Date().toISOString() };
       await store.put('state', next, STATE_KEEP_SECONDS);
       return [next, state ? 'updated: the playlist had changed' : 'first load'];
     } catch (err) {
@@ -130,10 +135,11 @@ async function refresh(env, store, state) {
 
 function build(items) {
   const tracks = items
-    .map((item) => item.track)
-    .filter((t) => t && t.id)
-    .map((t) => ({
+    .filter((item) => item.track && item.track.id)
+    .map(({ track: t, addedAt }) => ({
       artist: (t.artists && t.artists[0] && t.artists[0].name) || 'Unknown Artist',
+      artists: (t.artists || []).map((a) => a.name).filter(Boolean),
+      addedAt: addedAt || null,
       title: t.name || 'Unknown Track',
       url: (t.external_urls && t.external_urls.spotify) || `https://open.spotify.com/track/${t.id}`,
       image: pickImage(t.album && t.album.images),
@@ -142,6 +148,26 @@ function build(items) {
     .filter((name) => name && !HIDDEN_ARTISTS.has(name))
     .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
   return { tracks, artists };
+}
+
+// Tracks added to the playlist this year (LA time), in playlist order, and their artists.
+function thisYear(state) {
+  const yearOf = (d) => new Intl.DateTimeFormat('en-US', { timeZone: TIME_ZONE, year: 'numeric' }).format(d);
+  const year = yearOf(new Date());
+  const tracks = (state.tracks || [])
+    .filter((t) => t.addedAt && yearOf(new Date(t.addedAt)) === year)
+    .map((t) => ({ title: t.title, artists: t.artists && t.artists.length ? t.artists : [t.artist], url: t.url, addedAt: t.addedAt }));
+  const artists = [...new Set(tracks.flatMap((t) => t.artists))]
+    .filter((name) => name && !HIDDEN_ARTISTS.has(name))
+    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+  return {
+    year: Number(year),
+    ready: state.v === STATE_VERSION,   // false only until the first rebuild with dates
+    tracks,
+    artists,
+    updatedAt: state.updatedAt,
+    checkedAt: state.checkedAt ? new Date(state.checkedAt).toISOString() : null,
+  };
 }
 
 async function getSnapshotId(playlistId, token) {
@@ -221,7 +247,7 @@ async function pageThrough(url, token, pick, max = Infinity) {
     const page = await res.json();
     for (const entry of page.items || []) {
       const track = pick(entry);
-      if (track) out.push({ track });
+      if (track) out.push({ track, addedAt: entry.added_at || null });
     }
     url = page.next;
   }

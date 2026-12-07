@@ -173,3 +173,9 @@ a { color: var(--ink); }
   html { scroll-behavior: auto; }
   * { transition: none !important; animation: none !important; }
 }
+
+/* unlisted "this year" page */
+.songs li span { display: flex; flex-direction: column; gap: 2px; }
+.songs a { color: var(--ink); text-decoration: none; }
+.songs a:hover { text-decoration: underline; }
+.songs small { font-size: 12px; color: var(--muted); letter-spacing: .5px; }

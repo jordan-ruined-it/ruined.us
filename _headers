@@ -18,6 +18,14 @@
   Cache-Control: public, max-age=0, must-revalidate
 /assets/site.js
   Cache-Control: public, max-age=0, must-revalidate
+/assets/year.js
+  Cache-Control: public, max-age=0, must-revalidate
+
+# Unlisted page: keep it out of search engines.
+/hb2yng5754
+  X-Robots-Tag: noindex, nofollow
+/hb2yng5754.html
+  X-Robots-Tag: noindex, nofollow
 
 # Downloads are versioned in the filename (ruined-player-1.0.zip), so they can be cached hard.
 /assets/downloads/*
