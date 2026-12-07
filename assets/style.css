@@ -175,8 +175,8 @@ a { color: var(--ink); }
 }
 
 /* unlisted "this year" page: a wall of covers, one per release */
-.collage { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 4px; }
+.collage { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
 .collage a { position: relative; display: block; aspect-ratio: 1; background: var(--tile); overflow: hidden; }
 .collage img { width: 100%; height: 100%; object-fit: cover; display: block; filter: grayscale(1); opacity: .55; transition: filter .3s ease, opacity .3s ease; }
 .collage a:hover img, .collage a:focus-visible img { filter: none; opacity: 1; }
-@media (max-width: 535px) { .collage { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 535px) { .collage { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
