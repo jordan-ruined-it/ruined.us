@@ -1,6 +1,6 @@
 // GET /api/playlist            whole playlist + artist list (info page)
 // GET /api/playlist?scope=grid  first 13 tracks (home page)
-// GET /api/playlist?scope=year  tracks added this year + their artists (unlisted page)
+// GET /api/playlist?scope=year  releases (albums/singles) out this year + their artists (unlisted page)
 //
 // The site keeps the latest playlist it has seen (the "state").
 // Requests WITHOUT ?check=1 (clicking around inside the site) are answered from
@@ -28,7 +28,7 @@ const GRID_TRACKS = 13;
 const SPOTIFY_TIMEOUT_MS = 6000;
 const MIN_GAP_MS = 60 * 1000;              // no new check within 1 minute of the last one
 const STATE_KEEP_SECONDS = 60 * 60 * 24 * 30;
-const STATE_VERSION = 2;                   // 2: tracks also carry every artist and the date added
+const STATE_VERSION = 3;                   // 3: tracks also carry every artist, the date added and their release
 const TIME_ZONE = 'America/Los_Angeles';   // "this year" is the year in LA
 
 export async function onRequestGet({ request, env }) {
@@ -140,6 +140,14 @@ function build(items) {
       artist: (t.artists && t.artists[0] && t.artists[0].name) || 'Unknown Artist',
       artists: (t.artists || []).map((a) => a.name).filter(Boolean),
       addedAt: addedAt || null,
+      album: t.album && t.album.id ? {
+        id: t.album.id,
+        name: t.album.name || '',
+        releaseDate: t.album.release_date || null,           // 'YYYY', 'YYYY-MM' or 'YYYY-MM-DD'
+        artists: (t.album.artists || []).map((a) => a.name).filter(Boolean),
+        url: (t.album.external_urls && t.album.external_urls.spotify) || `https://open.spotify.com/album/${t.album.id}`,
+        thumb: pickImage(t.album.images, 300),
+      } : null,
       title: t.name || 'Unknown Track',
       url: (t.external_urls && t.external_urls.spotify) || `https://open.spotify.com/track/${t.id}`,
       image: pickImage(t.album && t.album.images),
@@ -150,21 +158,28 @@ function build(items) {
   return { tracks, artists };
 }
 
-// Tracks added to the playlist this year (LA time), in playlist order, and their artists.
+// Releases (albums / EPs / singles) that came out this year (LA time), newest first, one per
+// release even when several of its songs are in the playlist, plus everyone credited on those songs.
 function thisYear(state) {
-  const yearOf = (d) => new Intl.DateTimeFormat('en-US', { timeZone: TIME_ZONE, year: 'numeric' }).format(d);
-  const year = yearOf(new Date());
-  const tracks = (state.tracks || [])
-    .filter((t) => t.addedAt && yearOf(new Date(t.addedAt)) === year)
-    .map((t) => ({ title: t.title, artists: t.artists && t.artists.length ? t.artists : [t.artist], url: t.url, addedAt: t.addedAt }));
-  const artists = [...new Set(tracks.flatMap((t) => t.artists))]
-    .filter((name) => name && !HIDDEN_ARTISTS.has(name))
-    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+  const year = new Intl.DateTimeFormat('en-US', { timeZone: TIME_ZONE, year: 'numeric' }).format(new Date());
+  const byId = new Map();
+  const artists = new Set();
+  for (const t of state.tracks || []) {
+    const al = t.album;
+    if (!al || !al.releaseDate || al.releaseDate.slice(0, 4) !== year) continue;
+    (t.artists && t.artists.length ? t.artists : [t.artist]).forEach((a) => artists.add(a));
+    if (!byId.has(al.id)) {
+      byId.set(al.id, { name: al.name, artists: al.artists, releaseDate: al.releaseDate, url: al.url, image: al.thumb });
+    }
+  }
+  const releases = [...byId.values()].sort((a, b) => b.releaseDate.localeCompare(a.releaseDate));
   return {
     year: Number(year),
-    ready: state.v === STATE_VERSION,   // false only until the first rebuild with dates
-    tracks,
-    artists,
+    ready: state.v === STATE_VERSION,   // false only until the first rebuild with release info
+    releases,
+    artists: [...artists]
+      .filter((name) => name && !HIDDEN_ARTISTS.has(name))
+      .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })),
     updatedAt: state.updatedAt,
     checkedAt: state.checkedAt ? new Date(state.checkedAt).toISOString() : null,
   };
@@ -254,11 +269,11 @@ async function pageThrough(url, token, pick, max = Infinity) {
   return out.slice(0, max);
 }
 
-// Prefer the ~640px cover; fall back to whatever is there.
-function pickImage(images) {
+// Prefer the largest cover up to `max` px (~640 by default); fall back to whatever is there.
+function pickImage(images, max = 640) {
   if (!images || !images.length) return null;
   const sorted = [...images].sort((a, b) => (b.width || 0) - (a.width || 0));
-  return (sorted.find((i) => (i.width || 0) <= 640) || sorted[0]).url;
+  return (sorted.find((i) => (i.width || 0) <= max) || sorted[0]).url;
 }
 
 function json(body, status = 200, headers = {}) {

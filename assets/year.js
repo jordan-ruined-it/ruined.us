@@ -1,12 +1,13 @@
-// Unlisted "this year" page: songs added to the work playlist this year, and their artists.
-// Uses the same saved playlist as the home and info pages; a fresh arrival asks Spotify
-// whether the playlist changed (same rules: at most once a minute, site-wide).
+// Unlisted "this year" page: a collage of covers for releases out this year (one per album /
+// single, newest first), and everyone credited on those songs. Uses the same saved playlist as
+// the home and info pages; a fresh arrival asks Spotify whether the playlist changed (same rules:
+// at most once a minute, site-wide).
 (function () {
-  var songs = document.getElementById('year-songs');
+  var wall = document.getElementById('year-releases');
   var artistsEl = document.getElementById('year-artists');
   var title = document.getElementById('year-title');
   var count = document.getElementById('year-count');
-  if (!songs) return;
+  if (!wall) return;
   var tries = 0;
 
   function arrivedFresh() {
@@ -20,19 +21,20 @@
 
   function render(data) {
     title.textContent = String(data.year);
-    count.textContent = plural(data.tracks.length, 'song') + '  ·  ' + plural(data.artists.length, 'artist');
-    songs.textContent = '';
-    data.tracks.forEach(function (t) {
-      var li = document.createElement('li');
-      var span = document.createElement('span');
+    count.textContent = plural(data.releases.length, 'release') + '  ·  ' + plural(data.artists.length, 'artist');
+    wall.textContent = '';
+    data.releases.forEach(function (r) {
       var a = document.createElement('a');
-      a.href = t.url; a.target = '_blank'; a.rel = 'noopener';
-      a.textContent = t.title;
-      var by = document.createElement('small');
-      by.textContent = t.artists.join(', ');
-      span.appendChild(a); span.appendChild(by);
-      li.appendChild(span);
-      songs.appendChild(li);
+      a.href = r.url; a.target = '_blank'; a.rel = 'noopener';
+      var label = r.name + (r.artists && r.artists.length ? ' — ' + r.artists.join(', ') : '');
+      a.title = label; a.setAttribute('aria-label', label);
+      if (r.image) {
+        var img = document.createElement('img');
+        img.src = r.image; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
+        img.addEventListener('error', function () { img.remove(); });
+        a.appendChild(img);
+      }
+      wall.appendChild(a);
     });
     artistsEl.textContent = data.artists.join('  /  ');
   }
@@ -42,7 +44,7 @@
       .then(function (res) { return res.ok ? res.json() : null; })
       .catch(function () { return null; })
       .then(function (data) {
-        if (data && data.ready && data.tracks) return render(data);
+        if (data && data.ready && data.releases) return render(data);
         if (++tries <= 5) return setTimeout(function () { load(false); }, tries * 5000);
         count.textContent = 'couldn’t load the playlist right now, try again in a bit.';
       });
