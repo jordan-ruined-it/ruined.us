@@ -2,6 +2,26 @@
 // immediately, then asks /api/playlist for the latest and redraws only if it
 // changed. First-time visitors see loading squares until the playlist arrives.
 // Each tile keeps its loading shimmer until its cover has loaded, then fades in.
+// Artist list: "a  /  b  /  c", each name linking to its Spotify page when we know it.
+// Shared with the unlisted year page (assets/year.js).
+window.ruinedRenderArtists = function (el, names, urls) {
+  urls = urls || {};
+  var frag = document.createDocumentFragment();
+  names.forEach(function (name, i) {
+    if (i) frag.appendChild(document.createTextNode('  /  '));
+    if (urls[name]) {
+      var a = document.createElement('a');
+      a.href = urls[name]; a.target = '_blank'; a.rel = 'noopener';
+      a.textContent = name;
+      frag.appendChild(a);
+    } else {
+      frag.appendChild(document.createTextNode(name));
+    }
+  });
+  el.textContent = '';
+  el.appendChild(frag);
+};
+
 (function () {
   var grid = document.getElementById('grid');
   var artists = document.getElementById('artists');
@@ -14,7 +34,7 @@
   var saved = read();
   var shown = '';
   if (grid && saved && saved.tracks && saved.tracks.length) { renderGrid(saved.tracks.slice(0, TILE_COUNT)); shown = sig(saved.tracks); }
-  if (artists && saved && saved.artists && saved.artists.length) artists.textContent = saved.artists.join('  /  ');
+  if (artists && saved && saved.artists && saved.artists.length) renderArtists(artists, saved.artists, saved.artistUrls);
 
   // 2. ask the site for the latest; only redraw if something actually changed
   // Only someone arriving from outside the site (or reloading) asks the site to check Spotify for
@@ -34,7 +54,7 @@
         var ok = data && data.tracks && data.tracks.length;
         if (ok) {
           if (grid && sig(data.tracks) !== shown) { renderGrid(data.tracks.slice(0, TILE_COUNT)); shown = sig(data.tracks); }
-          if (artists && data.artists && data.artists.length) artists.textContent = data.artists.join('  /  ');
+          if (artists && data.artists && data.artists.length) renderArtists(artists, data.artists, data.artistUrls);
           write(data);
         } else if (!shown && attempt < 5) {
           // nothing on screen yet: keep the loading squares and try again (3s, 6s, 12s, 24s, 48s)
@@ -65,10 +85,13 @@
       localStorage.setItem(STORE_KEY, JSON.stringify({
         tracks: data.tracks.slice(0, TILE_COUNT),
         artists: data.artists || prev.artists || null,
+        artistUrls: data.artistUrls || prev.artistUrls || null,
         updatedAt: data.updatedAt || null
       }));
     } catch (e) { /* storage full or blocked: fine, we just won't have a head start next time */ }
   }
+
+  function renderArtists(el, names, urls) { window.ruinedRenderArtists(el, names, urls); }
 
   function renderGrid(tracks) {
     var frag = document.createDocumentFragment();

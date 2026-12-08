@@ -36,7 +36,7 @@
       }
       wall.appendChild(a);
     });
-    artistsEl.textContent = data.artists.join('  /  ');
+    window.ruinedRenderArtists(artistsEl, data.artists, data.artistUrls);
   }
 
   function load(check) {

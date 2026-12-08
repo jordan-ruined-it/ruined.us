@@ -28,7 +28,7 @@ const GRID_TRACKS = 13;
 const SPOTIFY_TIMEOUT_MS = 6000;
 const MIN_GAP_MS = 60 * 1000;              // no new check within 1 minute of the last one
 const STATE_KEEP_SECONDS = 60 * 60 * 24 * 30;
-const STATE_VERSION = 3;                   // 3: tracks also carry every artist, the date added and their release
+const STATE_VERSION = 4;                   // 4: + each artist's Spotify link (3: every artist, date added, release)
 const TIME_ZONE = 'America/Los_Angeles';   // "this year" is the year in LA
 
 export async function onRequestGet({ request, env }) {
@@ -44,7 +44,7 @@ export async function onRequestGet({ request, env }) {
   };
   const shape = (state, extra = {}) => scope === 'year' ? json({ ...thisYear(state), ...extra }) : json({
     tracks: grid ? state.tracks.slice(0, GRID_TRACKS) : state.tracks,
-    ...(grid ? {} : { artists: state.artists }),
+    ...(grid ? {} : { artists: state.artists, artistUrls: state.artistUrls || {} }),
     updatedAt: state.updatedAt,
     checkedAt: state.checkedAt ? new Date(state.checkedAt).toISOString() : null,
     ...extra,
@@ -155,7 +155,16 @@ function build(items) {
   const artists = [...new Set(items.flatMap((item) => (item.track && item.track.artists || []).map((a) => a.name)))]
     .filter((name) => name && !HIDDEN_ARTISTS.has(name))
     .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
-  return { tracks, artists };
+  // name → Spotify artist page (first one wins if two artists share a name)
+  const artistUrls = {};
+  for (const item of items) {
+    for (const a of (item.track && item.track.artists) || []) {
+      if (!a.name || artistUrls[a.name] || HIDDEN_ARTISTS.has(a.name)) continue;
+      const url = (a.external_urls && a.external_urls.spotify) || (a.id ? `https://open.spotify.com/artist/${a.id}` : null);
+      if (url) artistUrls[a.name] = url;
+    }
+  }
+  return { tracks, artists, artistUrls };
 }
 
 // Releases (albums / EPs / singles) that came out this year (LA time), newest first, one per
@@ -180,6 +189,7 @@ function thisYear(state) {
     artists: [...artists]
       .filter((name) => name && !HIDDEN_ARTISTS.has(name))
       .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })),
+    artistUrls: state.artistUrls || {},
     updatedAt: state.updatedAt,
     checkedAt: state.checkedAt ? new Date(state.checkedAt).toISOString() : null,
   };
