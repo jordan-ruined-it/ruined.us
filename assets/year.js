@@ -194,14 +194,15 @@
       var total = 0, found = 0, best = null;
       d.songs.forEach(function (t) {
         var v = p.tracks[t.url];
+        if (typeof v !== 'number') v = p.tracks[String(t.url).split('/track/')[1]];   // keys can be bare track IDs
         if (typeof v === 'number') { total += v; found++; if (!best || v > best.v) best = { t: t, v: v }; }
       });
       if (found) {
         card('ink', [
-          r(h('p', { class: 'kicker', text: 'total plays' })),
+          r(h('p', { class: 'kicker', text: found < d.songs.length ? 'plays we could find' : 'total plays' })),
           r(h('p', { class: 'big' }, [count(total), h('small', { text: 'plays on spotify' })]), 1),
           best ? r(h('p', { class: 'lede' }, ['most played: ', h('em', null, [link(best.t.url, best.t.title)]), ' by ' + by(best.t.artists) + ', ' + n(best.v) + ' plays.']), 2) : null,
-          r(h('p', { class: 'fine', text: 'as of ' + (p.asOf || 'recently') + ', for ' + found + ' of ' + d.songs.length + ' songs' + (p.source ? ' (' + p.source + ')' : '') + '. the rest are flying under the radar.' }), 3),
+          r(h('p', { class: 'fine', text: 'for ' + found + ' of ' + d.songs.length + ' songs. ' + (p.asOf || '') + '. the rest are flying under the radar.' }), 3),
         ]);
       }
     }
