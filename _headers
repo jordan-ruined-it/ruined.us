@@ -20,6 +20,10 @@
   Cache-Control: public, max-age=0, must-revalidate
 /assets/year.js
   Cache-Control: public, max-age=0, must-revalidate
+/assets/ruined.css
+  Cache-Control: public, max-age=0, must-revalidate
+/assets/ruined-plays.json
+  Cache-Control: public, max-age=0, must-revalidate
 
 # Unlisted page: keep it out of search engines.
 /hb2yng5754

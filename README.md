@@ -54,3 +54,18 @@ If the covers stop loading later (e.g. after a password change), `/api/playlist`
 ```
 npx wrangler pages dev . --binding SPOTIFY_CLIENT_ID=... --binding SPOTIFY_CLIENT_SECRET=...
 ```
+
+## spotify ruined (unlisted: /hb2yng5754)
+
+A year-in-review page built from the work playlist: releases that came out this year (by release
+date), the people on them, and stats (songs, minutes, singles/EPs/albums, top artists, busiest month,
+biggest release, longest/shortest, explicit, collabs, first/latest). `?y=2025` shows another year.
+It reads `/api/playlist?scope=year`, so it makes no extra Spotify calls.
+
+Optional "total plays" card: Spotify's API has no play counts, so add a snapshot by hand at
+`assets/ruined-plays.json`; the card only shows when the file exists:
+
+```json
+{ "year": 2026, "asOf": "dec 18, 2026", "source": "kworb.net",
+  "tracks": { "https://open.spotify.com/track/<id>": 569304 } }
+```

@@ -1,6 +1,7 @@
 // GET /api/playlist            whole playlist + artist list (info page)
 // GET /api/playlist?scope=grid  first 13 tracks (home page)
-// GET /api/playlist?scope=year  releases (albums/singles) out this year + their artists (unlisted page)
+// GET /api/playlist?scope=year[&y=2026]  'spotify ruined': releases out that year (default: this year),
+//                                         their artists and stats (unlisted page)
 //
 // The site keeps the latest playlist it has seen (the "state").
 // Requests WITHOUT ?check=1 (clicking around inside the site) are answered from
@@ -28,7 +29,7 @@ const GRID_TRACKS = 13;
 const SPOTIFY_TIMEOUT_MS = 6000;
 const MIN_GAP_MS = 60 * 1000;              // no new check within 1 minute of the last one
 const STATE_KEEP_SECONDS = 60 * 60 * 24 * 30;
-const STATE_VERSION = 4;                   // 4: + each artist's Spotify link (3: every artist, date added, release)
+const STATE_VERSION = 5;                   // 5: + length, explicit, release type/size (4: artist links; 3: artists, dates, releases)
 const TIME_ZONE = 'America/Los_Angeles';   // "this year" is the year in LA
 
 export async function onRequestGet({ request, env }) {
@@ -42,7 +43,7 @@ export async function onRequestGet({ request, env }) {
       ? cache.put(key(name), new Response(JSON.stringify(value), { headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${seconds}` } })).catch(() => {})
       : Promise.resolve(),
   };
-  const shape = (state, extra = {}) => scope === 'year' ? json({ ...thisYear(state), ...extra }) : json({
+  const shape = (state, extra = {}) => scope === 'year' ? json({ ...thisYear(state, new URL(request.url).searchParams.get('y')), ...extra }) : json({
     tracks: grid ? state.tracks.slice(0, GRID_TRACKS) : state.tracks,
     ...(grid ? {} : { artists: state.artists, artistUrls: state.artistUrls || {} }),
     updatedAt: state.updatedAt,
@@ -140,10 +141,14 @@ function build(items) {
       artist: (t.artists && t.artists[0] && t.artists[0].name) || 'Unknown Artist',
       artists: (t.artists || []).map((a) => a.name).filter(Boolean),
       addedAt: addedAt || null,
+      durationMs: t.duration_ms || 0,
+      explicit: !!t.explicit,
       album: t.album && t.album.id ? {
         id: t.album.id,
         name: t.album.name || '',
         releaseDate: t.album.release_date || null,           // 'YYYY', 'YYYY-MM' or 'YYYY-MM-DD'
+        type: t.album.album_type || null,                      // 'album', 'single' or 'compilation'
+        totalTracks: t.album.total_tracks || 0,
         artists: (t.album.artists || []).map((a) => a.name).filter(Boolean),
         url: (t.album.external_urls && t.album.external_urls.spotify) || `https://open.spotify.com/album/${t.album.id}`,
         thumb: pickImage(t.album.images, 300),
@@ -167,29 +172,80 @@ function build(items) {
   return { tracks, artists, artistUrls };
 }
 
-// Releases (albums / EPs / singles) that came out this year (LA time), newest first, one per
-// release even when several of its songs are in the playlist, plus everyone credited on those songs.
-function thisYear(state) {
-  const year = new Intl.DateTimeFormat('en-US', { timeZone: TIME_ZONE, year: 'numeric' }).format(new Date());
+// 'spotify ruined': releases (albums / EPs / singles) that came out in a year (LA time; default this
+// year), newest first, one per release even when several of its songs are in the playlist; everyone
+// credited on those songs; and a pile of stats worked out from the same songs. No extra Spotify calls.
+function thisYear(state, askedYear) {
+  const current = Number(new Intl.DateTimeFormat('en-US', { timeZone: TIME_ZONE, year: 'numeric' }).format(new Date()));
+  const y = Number(askedYear);
+  const year = Number.isInteger(y) && y >= 2000 && y <= current ? y : current;
+  const YEAR = String(year);
+
+  const songs = (state.tracks || []).filter((t) => t.album && t.album.releaseDate && t.album.releaseDate.slice(0, 4) === YEAR);
+  const credits = (t) => (t.artists && t.artists.length ? t.artists : [t.artist]).filter((a) => a && !HIDDEN_ARTISTS.has(a));
+  const kind = (al) => (al.type === 'album' || al.type === 'compilation') ? 'album'
+    : (al.totalTracks >= 4 ? 'ep' : 'single');   // Spotify files EPs under 'single'; 4+ tracks reads as an EP
+  const slim = (t) => ({ title: t.title, artists: t.artists && t.artists.length ? t.artists : [t.artist], url: t.url, image: t.album.thumb, durationMs: t.durationMs || 0 });
+
   const byId = new Map();
-  const artists = new Set();
-  for (const t of state.tracks || []) {
+  const artistCount = new Map();
+  for (const t of songs) {
     const al = t.album;
-    if (!al || !al.releaseDate || al.releaseDate.slice(0, 4) !== year) continue;
-    (t.artists && t.artists.length ? t.artists : [t.artist]).forEach((a) => artists.add(a));
-    if (!byId.has(al.id)) {
-      byId.set(al.id, { name: al.name, artists: al.artists, releaseDate: al.releaseDate, url: al.url, image: al.thumb });
+    for (const a of credits(t)) {
+      const c = artistCount.get(a) || { name: a, songs: 0, image: al.thumb };
+      c.songs++;
+      artistCount.set(a, c);
     }
+    if (!byId.has(al.id)) {
+      byId.set(al.id, { name: al.name, artists: al.artists, releaseDate: al.releaseDate, url: al.url, image: al.thumb,
+        kind: kind(al), totalTracks: al.totalTracks || 0, inPlaylist: 0 });
+    }
+    byId.get(al.id).inPlaylist++;
   }
   const releases = [...byId.values()].sort((a, b) => b.releaseDate.localeCompare(a.releaseDate));
+  const artists = [...artistCount.keys()].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+
+  // stats
+  const totalMs = songs.reduce((n, t) => n + (t.durationMs || 0), 0);
+  const timed = songs.filter((t) => t.durationMs > 0).sort((a, b) => b.durationMs - a.durationMs);
+  const months = Array(12).fill(0);
+  let fridays = 0;
+  for (const r of releases) {
+    if (r.releaseDate.length >= 7) months[Number(r.releaseDate.slice(5, 7)) - 1]++;
+    if (r.releaseDate.length === 10 && new Date(r.releaseDate + 'T12:00:00Z').getUTCDay() === 5) fridays++;
+  }
+  const dated = releases.filter((r) => r.releaseDate.length === 10);
+  const kinds = { single: 0, ep: 0, album: 0 };
+  releases.forEach((r) => { kinds[r.kind]++; });
+  const biggest = [...releases].sort((a, b) => (b.inPlaylist - a.inPlaylist) || (b.totalTracks - a.totalTracks))[0] || null;
+  const topArtists = [...artistCount.values()]
+    .sort((a, b) => (b.songs - a.songs) || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
+    .slice(0, 5)
+    .map((a) => ({ ...a, url: (state.artistUrls || {})[a.name] || null }));
+
   return {
-    year: Number(year),
-    ready: state.v === STATE_VERSION,   // false only until the first rebuild with release info
+    year,
+    ready: state.v === STATE_VERSION,   // false only until the first rebuild with this data
     releases,
-    artists: [...artists]
-      .filter((name) => name && !HIDDEN_ARTISTS.has(name))
-      .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })),
+    songs: songs.map(slim),
+    artists,
     artistUrls: state.artistUrls || {},
+    stats: {
+      songs: songs.length,
+      minutes: Math.round(totalMs / 60000),
+      collabs: songs.filter((t) => credits(t).length + (t.artists || []).filter((a) => HIDDEN_ARTISTS.has(a)).length >= 2).length,
+      explicit: songs.filter((t) => t.explicit).length,
+      kinds,
+      months,
+      fridays,
+      datedReleases: dated.length,
+      topArtists,
+      biggest,
+      longest: timed.length ? slim(timed[0]) : null,
+      shortest: timed.length ? slim(timed[timed.length - 1]) : null,
+      first: dated.length ? dated[dated.length - 1] : null,
+      latest: dated.length ? dated[0] : null,
+    },
     updatedAt: state.updatedAt,
     checkedAt: state.checkedAt ? new Date(state.checkedAt).toISOString() : null,
   };
