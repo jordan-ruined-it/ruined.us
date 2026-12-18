@@ -8,7 +8,6 @@
   if (!main) return;
   var yearEl = document.getElementById('sr-year');
   var status = document.getElementById('sr-status');
-  var intro = main.querySelector('.card--intro');
   var tries = 0;
   var MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -34,11 +33,15 @@
     var p = d.split('-');
     return (p[1] ? MONTHS[Number(p[1]) - 1] + ' ' : '') + (p[2] ? Number(p[2]) + ', ' : '') + p[0];
   }
-  function img(src, alt) { return src ? h('img', { src: src, alt: alt || '', loading: 'lazy', decoding: 'async' }) : h('div', { class: 'ph' }); }
+  function img(src, alt) { return src ? h('img', { src: src, alt: alt || '', decoding: 'async' }) : h('div', { class: 'ph' }); }
   function link(url, text) { return url ? h('a', { href: url, target: '_blank', rel: 'noopener', text: text }) : document.createTextNode(text); }
   function count(x, delay) { return h('span', { 'data-count': x, text: reduce ? n(x) : '0', style: delay ? '--d:' + delay : null }); }
+  // a site panel; the first child (the .kicker line) becomes the panel's heading
   function card(variant, kids, extraClass) {
-    var c = h('section', { class: 'card card--' + variant + (extraClass ? ' ' + extraClass : '') }, [h('div', { class: 'card__in' }, kids)]);
+    var c = h('section', { class: 'panel card' + (extraClass ? ' ' + extraClass : '') }, kids.map(function (k) {
+      if (k && k.classList && k.classList.contains('kicker')) { var t = h('h2', { class: k.className.replace('kicker', '').trim() || null, text: k.textContent }); if (k.style.cssText) t.style.cssText = k.style.cssText; return t; }
+      return k;
+    }));
     main.appendChild(c);
     return c;
   }
@@ -71,12 +74,8 @@
     document.title = 'spotify ruined ' + d.year + ' | jordan ruined it';
     yearEl.textContent = String(d.year);
 
-    // 1. intro
+    // 1. intro (the page header)
     status.textContent = 'a year of ruining other people’s songs.';
-    intro.querySelector('.card__in').appendChild(h('p', { class: 'scroll-hint', text: 'scroll ↓' }));
-    var strip = h('div', { class: 'intro-strip', 'aria-hidden': 'true' });
-    d.releases.slice(0, 10).forEach(function (rel) { if (rel.image) strip.appendChild(h('img', { src: rel.image, alt: '' })); });
-    if (strip.children.length) intro.appendChild(strip);
 
     if (!d.releases.length) {
       card('bone', [h('p', { class: 'lede', text: 'nothing ruined yet this year. give it time.' })]);
@@ -150,7 +149,7 @@
     // 7. the big one
     var big = s.biggest;
     if (big) {
-      var c7 = card('ink', [
+      card('ink', [
         r(h('p', { class: 'kicker', text: 'the big one' })),
         r(h('div', { class: 'feature' }, [
           img(big.image, big.name),
@@ -161,7 +160,6 @@
           ]),
         ]), 1),
       ]);
-      if (big.image) c7.insertBefore(h('div', { class: 'card__wash', style: 'background-image:url("' + big.image.replace(/"/g, '') + '")' }), c7.firstChild);
     }
 
     // 8. longest vs shortest
@@ -212,7 +210,7 @@
     var wall = h('div', { class: 'collage' });
     d.releases.forEach(function (rel) {
       var a = h('a', { href: rel.url, target: '_blank', rel: 'noopener', title: rel.name + ' — ' + by(rel.artists), 'aria-label': rel.name + ' — ' + by(rel.artists) });
-      if (rel.image) a.appendChild(h('img', { src: rel.image, alt: '', loading: 'lazy', decoding: 'async' }));
+      if (rel.image) a.appendChild(h('img', { src: rel.image, alt: '', decoding: 'async' }));
       wall.appendChild(a);
     });
     card('ink', [r(h('p', { class: 'kicker', text: 'the whole year' })), r(wall, 1)], 'card--wall');
@@ -241,9 +239,9 @@
   function finish() {
     card('ink', [
       r(h('p', { class: 'kicker', text: 'that’s a wrap' })),
-      r(h('p', { class: 'mega', text: 'see you next year.' }), 1),
+      r(h('p', { class: 'big', text: 'see you next year.' }), 1),
       r(h('p', { class: 'lede', text: 'want yours ruined?' }), 2),
-      r(h('a', { class: 'cta', href: 'mailto:jordan@ruined.us', text: 'jordan@ruined.us' }), 3),
+      r(h('a', { class: 'btn', href: 'mailto:jordan@ruined.us', text: 'email' }), 3),
     ], 'card--outro');
     watch();
   }
