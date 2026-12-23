@@ -30,6 +30,9 @@
 .rank { list-style: none; margin: 0; padding: 0; width: 100%; counter-reset: rank; text-align: left; }
 .rank li { display: grid; grid-template-columns: 36px 56px 1fr auto; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--rule); counter-increment: rank; }
 .rank li:last-child { border-bottom: 1px solid var(--rule); }
+/* plays runners-up: numbered 2–6 */
+.rank--plays { counter-reset: rank 1; }
+.rank .name small { display: block; margin-top: 2px; font-family: var(--sans); font-size: 12px; color: var(--muted); }
 .rank li::before { content: counter(rank); font-family: var(--display); font-size: 28px; line-height: 1; color: var(--muted); text-align: center; }
 .rank img, .rank .ph { width: 56px; height: 56px; object-fit: cover; display: block; background: var(--tile); }
 .rank .name { font-family: var(--display); font-size: clamp(19px, 3vw, 24px); line-height: 1.2; color: var(--ink); overflow-wrap: anywhere; }

@@ -191,18 +191,26 @@
     // 11. plays (only if there's a snapshot for this year)
     var p = playsData && playsData.tracks && (!playsData.year || playsData.year === d.year) ? playsData : null;
     if (p) {
-      var total = 0, found = 0, best = null;
+      var total = 0, found = 0, played = [];
       d.songs.forEach(function (t) {
         var v = p.tracks[t.url];
         if (typeof v !== 'number') v = p.tracks[String(t.url).split('/track/')[1]];   // keys can be bare track IDs
-        if (typeof v === 'number') { total += v; found++; if (!best || v > best.v) best = { t: t, v: v }; }
+        if (typeof v === 'number') { total += v; found++; played.push({ t: t, v: v }); }
+      });
+      played.sort(function (a, b) { return b.v - a.v; });
+      var best = played[0] || null;
+      var runners = h('ol', { class: 'rank rank--plays' });
+      played.slice(1, 6).forEach(function (x) {
+        runners.appendChild(h('li', null, [img(x.t.image), h('span', { class: 'name' }, [link(x.t.url, x.t.title), h('small', { text: by(x.t.artists) })]), h('span', { class: 'count', text: n(x.v) + ' plays' })]));
       });
       if (found) {
         card('ink', [
           r(h('p', { class: 'kicker', text: found < d.songs.length ? 'plays we could find' : 'total plays' })),
           r(h('p', { class: 'big' }, [count(total), h('small', { text: 'plays on spotify' })]), 1),
           best ? r(h('p', { class: 'lede' }, ['most played: ', h('em', null, [link(best.t.url, best.t.title)]), ' by ' + by(best.t.artists) + ', ' + n(best.v) + ' plays.']), 2) : null,
-          r(h('p', { class: 'fine', text: 'for ' + found + ' of ' + d.songs.length + ' songs. ' + (p.asOf || '') + '. the rest are flying under the radar.' }), 3),
+          runners.children.length ? r(h('p', { class: 'fine', style: 'letter-spacing:2px', text: 'runners-up' }), 3) : null,
+          runners.children.length ? r(runners, 3) : null,
+          r(h('p', { class: 'fine', style: '--d:4', text: 'for ' + found + ' of ' + d.songs.length + ' songs. ' + (p.asOf || '') + '. the rest are flying under the radar.' }), 3),
         ]);
       }
     }
