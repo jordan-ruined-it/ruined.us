@@ -191,11 +191,19 @@
     // 11. plays (only if there's a snapshot for this year)
     var p = playsData && playsData.tracks && (!playsData.year || playsData.year === d.year) ? playsData : null;
     if (p) {
-      var total = 0, found = 0, played = [];
+      // The same recording on a single and an album shares one play count on Spotify, so count it once.
+      var total = 0, found = 0, played = [], seen = {};
+      var under = {}; (p.under1k || []).forEach(function (id) { under[id] = true; });
       d.songs.forEach(function (t) {
+        var id = String(t.url).split('/track/')[1];
         var v = p.tracks[t.url];
-        if (typeof v !== 'number') v = p.tracks[String(t.url).split('/track/')[1]];   // keys can be bare track IDs
-        if (typeof v === 'number') { total += v; found++; played.push({ t: t, v: v }); }
+        if (typeof v !== 'number') v = p.tracks[id];   // keys can be bare track IDs
+        if (typeof v === 'number') {
+          found++;
+          var key = t.title.toLowerCase() + '|' + v;
+          if (seen[key]) return;
+          seen[key] = true; total += v; played.push({ t: t, v: v });
+        } else if (under[id]) found++;
       });
       played.sort(function (a, b) { return b.v - a.v; });
       var best = played[0] || null;
@@ -210,7 +218,9 @@
           best ? r(h('p', { class: 'lede' }, ['most played: ', h('em', null, [link(best.t.url, best.t.title)]), ' by ' + by(best.t.artists) + ', ' + n(best.v) + ' plays.']), 2) : null,
           runners.children.length ? r(h('p', { class: 'fine', style: 'letter-spacing:2px', text: 'runners-up' }), 3) : null,
           runners.children.length ? r(runners, 3) : null,
-          r(h('p', { class: 'fine', style: '--d:4', text: 'for ' + found + ' of ' + d.songs.length + ' songs. ' + (p.asOf || '') + '. the rest are flying under the radar.' }), 3),
+          r(h('p', { class: 'fine', style: '--d:4', text: (found >= d.songs.length ? 'all ' + d.songs.length + ' songs' : found + ' of ' + d.songs.length + ' songs') + ', ' + (p.asOf || 'recently') + '.'
+            + ((p.under1k || []).length ? ' ' + p.under1k.length + ' are still under 1,000 plays, so spotify keeps them a secret.' : '')
+            + ' songs out as both a single and on an album only count once.' }), 3),
         ]);
       }
     }

@@ -67,5 +67,6 @@ Optional "total plays" card: Spotify's API has no play counts, so add a snapshot
 
 ```json
 { "year": 2026, "asOf": "dec 18, 2026", "source": "kworb.net",
-  "tracks": { "<spotify track id or full track url>": 569304 } }
+  "tracks": { "<spotify track id or full track url>": 569304 },
+  "under1k": ["<track id Spotify shows no count for>"] }
 ```
