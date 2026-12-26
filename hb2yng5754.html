@@ -8,13 +8,11 @@
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400&amp;display=swap">
-  <link rel="stylesheet" href="/assets/style.css?v=27">
-  <link rel="stylesheet" href="/assets/ruined.css?v=27">
-  <script src="/assets/site.js?v=27" defer></script>
-  <script src="/assets/year.js?v=27" defer></script>
+  <link rel="preload" href="/assets/fonts/playfair-display-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/style.css?v=28">
+  <link rel="stylesheet" href="/assets/ruined.css?v=28">
+  <script src="/assets/site.js?v=28" defer></script>
+  <script src="/assets/year.js?v=28" defer></script>
 </head>
 <body class="sr">
   <nav class="wrap nav" aria-label="Main">
@@ -23,13 +21,25 @@
     <a href="/cool-shit/">cool shit</a>
   </nav>
 
-  <header class="wrap hero">
-    <h1>spotify ruined</h1>
-    <p class="sr-year" id="sr-year">&nbsp;</p>
-    <p class="tagline" id="sr-status">pulling up the receipts…</p>
-  </header>
-
-  <main class="wrap stack" id="sr" aria-live="polite"></main>
+  <main class="wrap sr-main">
+    <div class="deck" id="sr">
+      <div class="slot">
+        <section class="sq sq--cover is-in" data-name="summary">
+          <img class="cover-photo" src="/assets/jordan.jpg" alt="jordan, black and white portrait">
+          <div class="in">
+            <h1>spotify ruined</h1>
+            <p class="cover-year" id="sr-year">&nbsp;</p>
+            <dl class="cover-stats" id="sr-summary"></dl>
+            <p class="cover-handle">@jordan_ruined_it</p>
+          </div>
+        </section>
+      </div>
+    </div>
+    <div class="save-all">
+      <button class="btn" type="button" id="save-all" hidden>save all cards</button>
+      <p id="sr-status" role="status">pulling up the receipts…</p>
+    </div>
+  </main>
 
   <footer id="contact" class="wrap footer footer--info">
     <a class="email" href="mailto:jordan@ruined.us">jordan@ruined.us</a>

@@ -1,88 +1,150 @@
 /* spotify ruined: the unlisted year-in-review page (/hb2yng5754).
-   Same look as the rest of the site: light grey panels, Playfair headings, lowercase.
-   The only colour on the page comes from the covers. */
+   A deck of square cards, each one an Instagram post. Everything inside a card is sized in cqw
+   (1cqw = 1% of the card's width), so a card looks the same on a phone, on a desktop and as a
+   1080px image. Smallest type is 3cqw = 32px in the post. */
 
-.sr-year { margin: -6px 0 0; font-family: var(--display); font-size: clamp(64px, 16vw, 150px); line-height: 1; color: var(--ink); }
-
-.sr .card { align-items: center; text-align: center; }
-.sr .card > h2 { align-self: stretch; }
-.sr .card a:not(.btn) { color: inherit; text-decoration: none; }
-.sr .card a:not(.btn):hover { text-decoration: underline; text-underline-offset: 3px; }
-
-/* type */
-.big { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(64px, 15vw, 128px); line-height: 1; color: var(--ink); font-variant-numeric: lining-nums; }
-.big small { display: block; margin-top: 10px; font-family: var(--sans); font-size: 13px; letter-spacing: 2px; line-height: 1.5; color: var(--muted); }
-.lede { margin: 0; max-width: 34ch; font-family: var(--display); font-size: clamp(20px, 3.2vw, 26px); line-height: 1.35; color: var(--ink-soft); }
-.lede em { font-style: italic; }
-.fine { margin: 0; max-width: 52ch; font-size: 12px; line-height: 1.7; color: var(--muted); }
-
-/* fade in as each panel scrolls into view */
-.r { opacity: 0; transform: translateY(16px); transition: opacity .6s ease, transform .6s ease; transition-delay: calc(var(--d, 0) * 100ms); }
-.card.is-in .r { opacity: 1; transform: none; }
-
-/* numbers side by side */
-.trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; }
-.trio div { background: var(--surface); padding: 22px 10px 18px; }
-.trio b { display: block; font-family: var(--display); font-weight: 400; font-size: clamp(44px, 9vw, 80px); line-height: 1; color: var(--ink); }
-.trio > div > span { display: block; margin-top: 8px; font-size: 12px; line-height: 1.5; letter-spacing: 1.5px; color: var(--muted); }
-
-/* top artists */
-.rank { list-style: none; margin: 0; padding: 0; width: 100%; counter-reset: rank; text-align: left; }
-.rank li { display: grid; grid-template-columns: 36px 56px 1fr auto; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--rule); counter-increment: rank; }
-.rank li:last-child { border-bottom: 1px solid var(--rule); }
-/* plays runners-up: numbered 2–6 */
-.rank--plays { counter-reset: rank 1; }
-.rank .name small { display: block; margin-top: 2px; font-family: var(--sans); font-size: 12px; color: var(--muted); }
-.rank li::before { content: counter(rank); font-family: var(--display); font-size: 28px; line-height: 1; color: var(--muted); text-align: center; }
-.rank img, .rank .ph { width: 56px; height: 56px; object-fit: cover; display: block; background: var(--tile); }
-.rank .name { font-family: var(--display); font-size: clamp(19px, 3vw, 24px); line-height: 1.2; color: var(--ink); overflow-wrap: anywhere; }
-.rank .count { font-size: 12px; color: var(--muted); white-space: nowrap; }
-
-/* month bars */
-.bars { display: grid; grid-template-columns: repeat(12, 1fr); gap: 6px; align-items: end; width: 100%; height: clamp(150px, 26vh, 220px); }
-.bars div { position: relative; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; }
-.bars i { display: block; background: var(--rule); height: 0; min-height: 2px; transition: height .9s ease; transition-delay: calc(var(--d, 0) * 50ms); }
-.bars .top i { background: var(--solid); }
-.bars b { position: absolute; left: 0; right: 0; bottom: calc(var(--h) + 6px); font-size: 11px; font-weight: 400; color: var(--muted); opacity: 0; transition: opacity .4s .9s; }
-.card.is-in .bars i { height: var(--h); }
-.card.is-in .bars b { opacity: 1; }
-.months { display: grid; grid-template-columns: repeat(12, 1fr); gap: 6px; width: 100%; margin-top: -18px; font-size: 11px; color: var(--muted); }
-
-/* one cover with details */
-.feature { display: grid; grid-template-columns: minmax(0, 260px) 1fr; gap: 28px; align-items: end; width: 100%; text-align: left; }
-.feature img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
-.feature h3 { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(28px, 4.6vw, 40px); line-height: 1.1; color: var(--ink); }
-.feature p { margin: 8px 0 0; font-size: 13px; line-height: 1.6; color: var(--muted); }
-
-/* two things side by side */
-.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; width: 100%; text-align: left; }
-.pair figure { margin: 0; background: var(--surface); }
-.pair img, .pair .ph { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; background: var(--tile); }
-.pair figure > :not(img):not(.ph) { margin-left: 16px; margin-right: 16px; }
-.pair .when { margin-top: 14px; margin-bottom: 0; font-size: 11px; letter-spacing: 2px; color: var(--muted); }
-.pair .len { display: block; margin-top: 6px; font-family: var(--display); font-size: clamp(36px, 7vw, 56px); line-height: 1; color: var(--ink); }
-.pair h3 { margin: 8px 0 0; font-family: var(--display); font-weight: 400; font-size: clamp(18px, 3vw, 24px); line-height: 1.2; color: var(--ink); }
-.pair p:last-child { margin-top: 4px; margin-bottom: 16px; font-size: 12px; color: var(--muted); line-height: 1.5; }
-
-/* every cover (grid styles live in style.css: .collage) */
-.sr .card .collage { width: 100%; }
-
-/* everyone: same as the info page's artist list */
-.everyone { margin: 0; width: 100%; font-size: 13px; line-height: 1.9; color: var(--ink-soft); text-align: justify; }
-
-@media (max-width: 640px) {
-  .feature { grid-template-columns: 1fr; justify-items: center; text-align: center; }
-  .feature img { max-width: 280px; }
-  .rank li { grid-template-columns: 26px 48px 1fr; gap: 12px; }
-  .rank img, .rank .ph { width: 48px; height: 48px; }
-  .rank .count { grid-column: 3; margin-top: -8px; }
-  .bars, .months { gap: 3px; }
-  .months { font-size: 10px; }
-  .pair { gap: 8px; }
-  .pair figure > :not(img):not(.ph) { margin-left: 10px; margin-right: 10px; }
+@font-face {
+  font-family: 'Playfair Display'; font-weight: 400; font-style: normal; font-display: swap;
+  src: url('/assets/fonts/playfair-display-latin-400-normal.woff2') format('woff2');
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .r, .bars i, .bars b { transition: none; }
-  .r { opacity: 1; transform: none; }
+.sr-main { max-width: 1120px; padding-top: 24px; }
+.deck { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px 20px; }
+@media (min-width: 760px) { .deck { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.save { display: block; margin: 0 0 0 auto; padding: 12px 0; background: none; border: 0; font: inherit; font-size: 12px; letter-spacing: 1px; color: var(--muted); cursor: pointer; }
+.save:hover { color: var(--ink); }
+.save-all { display: flex; flex-direction: column; align-items: center; gap: 14px; padding-top: 40px; text-align: center; }
+.save-all .btn { cursor: pointer; }
+.save-all .btn[hidden] { display: none; }
+.save-all .btn:disabled { opacity: .5; cursor: default; }
+.save-all p { margin: 0; font-size: 12px; line-height: 1.6; color: var(--muted); }
+
+/* ---------- a card ---------- */
+.sq {
+  --fg: #2E2E2E; --soft: #595959; --faint: #C2C2C2; --back: #E6E6E6;
+  container-type: inline-size; position: relative; overflow: hidden;
+  width: 100%; aspect-ratio: 1; background: var(--back); color: var(--fg); letter-spacing: 0;
+  font-variant-numeric: lining-nums;
+}
+.sq--plain { --back: #DCDCDC; }
+.sq--light { --back: #F0F0F0; }
+.sq--grey  { --back: #D2D2D2; --soft: #505050; --faint: #B4B4B4; }
+.sq--dark  { --fg: #EDEDED; --soft: #B4B4B4; --faint: #555; --back: #2A2A2A; }
+.sq .in { position: absolute; inset: 0; padding: 7cqw; display: flex; flex-direction: column; }
+.sq p, .sq h1, .sq h2, .sq h3, .sq ol, .sq dl, .sq dd { margin: 0; padding: 0; }
+.sq img { display: block; object-fit: cover; }
+.sq a { color: inherit; text-decoration: none; }
+.sq a:hover { text-decoration: underline; text-underline-offset: .15em; text-decoration-thickness: 1px; }
+.sq h1, .sq h2, .sq h3, .num, .say { font-family: var(--display); font-weight: 400; }
+.sq h2 { font-size: 6.4cqw; line-height: 1.1; text-wrap: balance; }
+.num { font-size: 34cqw; line-height: .86; letter-spacing: -.035em; font-variant-numeric: lining-nums; }
+.unit { font-size: 4cqw; line-height: 1.35; color: var(--soft); }
+.say { font-size: 5cqw; line-height: 1.25; }
+.meta { font-size: 3.1cqw; line-height: 1.45; color: var(--soft); }
+.push { margin-top: auto !important; }
+.clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* summary: the photo fills the card, words sit in its empty left side */
+.sq--cover { --back: #EFEFEF; --soft: #4A4A4A; }
+.cover-photo { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sq--cover .in { padding: 5.5cqw 6cqw 6cqw; }
+.sq--cover h1 { font-size: 13.6cqw; line-height: 1; letter-spacing: -.02em; white-space: nowrap; }
+.cover-year { font-family: var(--display); font-size: 13.6cqw; line-height: 1.02; letter-spacing: -.02em; font-variant-numeric: lining-nums; }
+.cover-stats { margin-top: auto !important; width: 42cqw; display: grid; gap: 1.5cqw; }
+.cover-stats div { display: flex; align-items: baseline; gap: 2cqw; }
+.cover-stats dt { order: 2; font-size: 3.4cqw; color: var(--soft); }
+.cover-stats dd { font-family: var(--display); font-size: 7.6cqw; line-height: 1; letter-spacing: -.01em; font-variant-numeric: lining-nums; }
+.cover-handle { margin-top: 4cqw !important; font-size: 3.1cqw; color: var(--soft); }
+
+/* songs: number over a band of covers */
+.band { position: absolute; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(6, 1fr); }
+.band img { width: 100%; aspect-ratio: 1; }
+
+/* minutes: one bar per song, as tall as the song is long */
+.wave { position: absolute; left: 7cqw; right: 7cqw; bottom: 7cqw; height: 27cqw; display: flex; align-items: center; gap: .28cqw; }
+.wave i { flex: 1 1 0; min-width: 0; height: var(--h); background: var(--fg); }
+
+/* what got ruined: one square per release */
+.units { display: grid; gap: 1.2cqw; }
+.units i { aspect-ratio: 1; background: #F4F4F4; }
+.units .ep { background: #858585; }
+.units .album { background: var(--fg); }
+.key { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3cqw; }
+.key b { display: block; font-family: var(--display); font-weight: 400; font-size: 14cqw; line-height: 1; letter-spacing: -.02em; font-variant-numeric: lining-nums; }
+.key > div > span { display: flex; align-items: center; gap: 1.6cqw; margin-top: 1cqw; font-size: 3.6cqw; color: var(--soft); }
+.key > div > span i { width: 3cqw; height: 3cqw; background: #F4F4F4; }
+.key .ep i { background: #858585; }
+.key .album i { background: var(--fg); }
+
+/* most ruined artists: number one gets half the card */
+.one { position: absolute; top: 0; left: 0; width: 100%; height: 50%; overflow: hidden; }
+.one img { position: absolute; right: 0; top: 0; width: 50cqw; height: 50cqw; }
+.one div { position: absolute; left: 7cqw; top: 7cqw; bottom: 4cqw; width: 40cqw; display: flex; flex-direction: column; }
+.one h3 { font-size: 9cqw; line-height: 1; letter-spacing: -.015em; overflow-wrap: anywhere; }
+.list { list-style: none; position: absolute; left: 7cqw; right: 7cqw; bottom: 5.5cqw; }
+.list li { display: grid; grid-template-columns: 8cqw 1fr auto; align-items: center; gap: 3cqw; height: 9.4cqw; }
+.list img { width: 8cqw; height: 8cqw; }
+.list b { font-family: var(--display); font-weight: 400; font-size: 4.8cqw; line-height: 1.2; }
+.list span { font-size: 3.1cqw; color: var(--soft); white-space: nowrap; }
+
+/* busiest month */
+.bars { position: absolute; left: 7cqw; right: 7cqw; bottom: 7cqw; height: 42cqw; display: grid; grid-template-columns: repeat(12, 1fr); gap: 1.4cqw; }
+.bars div { display: flex; flex-direction: column; justify-content: flex-end; text-align: center; font-size: 3.1cqw; line-height: 1; color: var(--soft); }
+.bars i { display: block; height: var(--h); margin: 1.4cqw 0 1.8cqw; background: #A9A9A9; }
+.bars .top { color: var(--fg); }
+.bars .top i { background: var(--fg); }
+
+/* the big one: its cover, full bleed */
+.full { position: absolute; inset: 0; width: 100%; height: 100%; }
+.shade { position: absolute; inset: 0; background: linear-gradient(to top, rgba(20,20,20,.9) 0%, rgba(20,20,20,.72) 26%, rgba(20,20,20,0) 62%); }
+.sq--full { --fg: #FFF; --soft: #DEDEDE; }
+.sq--full h3 { font-size: 12cqw; line-height: 1; letter-spacing: -.02em; }
+
+/* two covers edge to edge */
+.two { position: absolute; left: 0; right: 0; display: grid; grid-template-columns: 1fr 1fr; }
+.two img { width: 50cqw; height: 50cqw; }
+.duo { position: absolute; left: 0; right: 0; height: 50cqw; display: grid; grid-template-columns: 1fr 1fr; }
+.duo > div { min-width: 0; padding: 5cqw 4cqw 6cqw 7cqw; display: flex; flex-direction: column; }
+.duo > div + div { padding-left: 4cqw; padding-right: 5cqw; }
+.duo b { font-family: var(--display); font-weight: 400; font-size: 16cqw; line-height: 1; letter-spacing: -.03em; font-variant-numeric: lining-nums; }
+.duo b.day { font-size: 10cqw; }
+.duo h3 { margin-top: auto !important; font-size: 5cqw; line-height: 1.12; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* the fine print: split in two */
+.half { position: absolute; left: 0; right: 0; height: 50%; padding: 0 7cqw; display: grid; grid-template-columns: 46cqw 1fr; align-items: center; gap: 3cqw; }
+.half .num { font-size: 40cqw; line-height: .8; }
+.half--top { top: 0; background: #2A2A2A; color: #EDEDED; }
+.half--bottom { bottom: 0; }
+
+/* plays */
+.num--long { font-size: 20.5cqw; line-height: .95; }
+.plays { list-style: none; display: grid; gap: 1.5cqw; }
+.plays li { display: grid; grid-template-columns: 8.4cqw 1fr auto; gap: 3cqw; align-items: center; }
+.plays img { width: 8.4cqw; height: 8.4cqw; }
+.plays b { display: block; font-family: var(--display); font-weight: 400; font-size: 4.2cqw; line-height: 1.15; }
+.plays small { display: block; font-size: 3cqw; line-height: 1.2; color: var(--soft); }
+.plays span { font-size: 3.4cqw; font-variant-numeric: tabular-nums; }
+.plays div { min-width: 0; }
+
+/* the whole year: every cover, title in the gap */
+.wall { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--k), 1fr); grid-template-rows: repeat(var(--k), 1fr); }
+.wall a, .wall img { display: block; width: 100%; height: 100%; min-height: 0; min-width: 0; }
+.wall .title { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; background: var(--back); }
+.wall h2 { font-size: 7cqw; line-height: 1; letter-spacing: -.01em; }
+.wall .meta { margin-top: 1.6cqw; }
+
+/* everyone */
+.everyone { font-family: var(--display); line-height: 1.32; color: var(--fg); text-wrap: pretty; }
+
+/* outro */
+.sq--outro { --back: #3A3A3A; }   /* same grey as the icon's own background, so the sword sits straight on the card */
+.sq.sq--outro h2 { font-size: 16.5cqw; line-height: .95; letter-spacing: -.025em; }
+.sword { position: absolute; top: 3cqw; right: 3cqw; width: 50cqw; height: 50cqw; }
+
+/* ---------- motion: numbers count up, bars grow, once, as a card scrolls in ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .sq:not(.still) .wave i, .sq:not(.still) .bars i { transition: transform .9s cubic-bezier(.2, .7, .2, 1); transition-delay: calc(var(--d, 0) * 9ms); }
+  .sq:not(.still) .bars i { transform-origin: bottom; transition-delay: calc(var(--d, 0) * 45ms); }
+  .sq:not(.still):not(.is-in) .wave i, .sq:not(.still):not(.is-in) .bars i { transform: scaleY(.02); }
 }

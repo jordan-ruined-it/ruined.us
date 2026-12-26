@@ -57,10 +57,11 @@ npx wrangler pages dev . --binding SPOTIFY_CLIENT_ID=... --binding SPOTIFY_CLIEN
 
 ## spotify ruined (unlisted: /hb2yng5754)
 
-A year-in-review page built from the work playlist: releases that came out this year (by release
-date), the people on them, and stats (songs, minutes, singles/EPs/albums, top artists, busiest month,
-biggest release, longest/shortest, explicit, collabs, first/latest). `?y=2025` shows another year.
-It reads `/api/playlist?scope=year`, so it makes no extra Spotify calls.
+A year-in-review built from the work playlist: releases that came out this year (by release date), as
+a deck of square cards. "save image" and "save all cards" turn them into 1080 x 1080 pictures for
+Instagram (a zip on a computer, the share sheet on a phone). `?y=2025` shows another year. It reads
+`/api/playlist?scope=year`, so it makes no extra Spotify calls. The photo on the first card is
+`assets/jordan.jpg`. `assets/vendor/save-cards.js` is html-to-image + JSZip, loaded only on save.
 
 Optional "total plays" card: Spotify's API has no play counts, so add a snapshot by hand at
 `assets/ruined-plays.json`; the card only shows when the file exists:

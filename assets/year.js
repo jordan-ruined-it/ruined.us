@@ -1,25 +1,23 @@
-// spotify ruined: the unlisted year-in-review page (/hb2yng5754).
-// Everything comes from the site's saved copy of the work playlist (/api/playlist?scope=year):
-// releases out this year, the people on them, and stats worked out from those songs. No extra
-// Spotify calls; a fresh arrival asks whether the playlist changed (same once-a-minute rule).
-// Optional: /assets/ruined-plays.json adds a "total plays" card (a hand-made snapshot; see README).
+// spotify ruined: the unlisted year-in-review page (/hb2yng5754), as a deck of square cards that
+// can be saved as 1080 x 1080 images for Instagram.
+// Everything comes from the site's saved copy of the work playlist (/api/playlist?scope=year), so
+// there are no extra Spotify calls; a fresh arrival asks whether the playlist changed (same
+// once-a-minute rule). /assets/ruined-plays.json adds the plays card (hand-made snapshot; see README).
 (function () {
-  var main = document.getElementById('sr');
-  if (!main) return;
-  var yearEl = document.getElementById('sr-year');
+  var deck = document.getElementById('sr');
+  if (!deck) return;
   var status = document.getElementById('sr-status');
+  var saveAll = document.getElementById('save-all');
   var tries = 0;
   var MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // ---------- tiny helpers ----------
+  // ---------- helpers ----------
   function h(tag, attrs, kids) {
     var el = document.createElement(tag);
-    if (attrs) for (var k in attrs) {
+    for (var k in attrs || {}) {
       if (attrs[k] == null || attrs[k] === false) continue;
-      if (k === 'text') el.textContent = attrs[k];
-      else if (k === 'style') el.setAttribute('style', attrs[k]);
-      else el.setAttribute(k, attrs[k]);
+      if (k === 'text') el.textContent = attrs[k]; else el.setAttribute(k, attrs[k]);
     }
     (kids || []).forEach(function (c) { if (c != null && c !== false) el.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
     return el;
@@ -28,24 +26,20 @@
   function plural(x, one, many) { return n(x) + ' ' + (x === 1 ? one : (many || one + 's')); }
   function len(ms) { var s = Math.round((ms || 0) / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
   function by(list) { return (list || []).join(', '); }
-  function date(d) {
-    if (!d) return '';
-    var p = d.split('-');
-    return (p[1] ? MONTHS[Number(p[1]) - 1] + ' ' : '') + (p[2] ? Number(p[2]) + ', ' : '') + p[0];
-  }
-  function img(src, alt) { return src ? h('img', { src: src, alt: alt || '', decoding: 'async' }) : h('div', { class: 'ph' }); }
+  function day(d) { var p = (d || '').split('-'); return p[1] ? MONTHS[p[1] - 1].slice(0, 3) + (p[2] ? ' ' + Number(p[2]) : '') : p[0]; }
+  // Spotify's cover addresses carry the size: 1e02 is 300px, b273 is the 640px version of the same picture.
+  function big(src) { return src ? src.replace('ab67616d00001e02', 'ab67616d0000b273') : src; }
+  function img(src, cls) { return h('img', { src: src, alt: '', class: cls, crossorigin: 'anonymous', decoding: 'async' }); }
   function link(url, text) { return url ? h('a', { href: url, target: '_blank', rel: 'noopener', text: text }) : document.createTextNode(text); }
-  function count(x, delay) { return h('span', { 'data-count': x, text: reduce ? n(x) : '0', style: delay ? '--d:' + delay : null }); }
-  // a site panel; the first child (the .kicker line) becomes the panel's heading
-  function card(variant, kids, extraClass) {
-    var c = h('section', { class: 'panel card' + (extraClass ? ' ' + extraClass : '') }, kids.map(function (k) {
-      if (k && k.classList && k.classList.contains('kicker')) { var t = h('h2', { class: k.className.replace('kicker', '').trim() || null, text: k.textContent }); if (k.style.cssText) t.style.cssText = k.style.cssText; return t; }
-      return k;
-    }));
-    main.appendChild(c);
+  function count(x) { return h('span', { 'data-count': x, text: reduce ? n(x) : '0' }); }
+  function p(cls, text) { return h('p', { class: cls, text: text }); }
+
+  function card(name, tone, kids) {
+    var c = h('section', { class: 'sq sq--' + tone, 'data-name': name }, kids);
+    deck.appendChild(h('div', { class: 'slot' }, [c]));
     return c;
   }
-  function r(el, d) { el.classList.add('r'); if (d) el.style.setProperty('--d', d); return el; }
+  function inner(kids) { return h('div', { class: 'in' }, kids); }
 
   // ---------- data ----------
   function arrivedFresh() {
@@ -55,244 +49,283 @@
     try { return !document.referrer || new URL(document.referrer).origin !== location.origin; } catch (e) { return true; }
   }
   var asked = new URLSearchParams(location.search).get('y');
-  var plays = fetch('/assets/ruined-plays.json', { cache: 'no-cache' }).then(function (res) { return res.ok ? res.json() : null; }).catch(function () { return null; });
+  var playsFile = fetch('/assets/ruined-plays.json', { cache: 'no-cache' }).then(function (res) { return res.ok ? res.json() : null; }).catch(function () { return null; });
 
   function load(check) {
     fetch('/api/playlist?scope=year' + (asked ? '&y=' + encodeURIComponent(asked) : '') + (check ? '&check=1' : ''), { headers: { Accept: 'application/json' } })
       .then(function (res) { return res.ok ? res.json() : null; })
       .catch(function () { return null; })
       .then(function (data) {
-        if (data && data.ready && data.stats) return plays.then(function (p) { render(data, p); });
+        if (data && data.ready && data.stats) return playsFile.then(function (f) { render(data, countPlays(data, f)); });
         if (++tries <= 5) return setTimeout(function () { load(false); }, tries * 5000);
         status.textContent = 'couldn’t pull the playlist right now. try again in a bit.';
       });
   }
 
+  // The same recording on a single and an album shares one play count on Spotify, so count it once.
+  function countPlays(d, f) {
+    if (!f || !f.tracks || (f.year && f.year !== d.year)) return null;
+    var out = { total: 0, found: 0, list: [], asOf: f.asOf || '' }, seen = {}, under = {};
+    (f.under1k || []).forEach(function (id) { under[id] = true; });
+    d.songs.forEach(function (t) {
+      var id = String(t.url).split('/track/')[1];
+      var v = typeof f.tracks[t.url] === 'number' ? f.tracks[t.url] : f.tracks[id];
+      if (typeof v !== 'number') { if (under[id]) out.found++; return; }
+      out.found++;
+      var key = t.title.toLowerCase() + '|' + v;
+      if (seen[key]) return;
+      seen[key] = true; out.total += v; out.list.push({ t: t, v: v });
+    });
+    out.list.sort(function (a, b) { return b.v - a.v; });
+    return out.list.length ? out : null;
+  }
+
   // ---------- the cards ----------
-  function render(d, playsData) {
-    var s = d.stats;
-    document.title = 'spotify ruined ' + d.year + ' | jordan ruined it';
-    yearEl.textContent = String(d.year);
+  function render(d, plays) {
+    var s = d.stats, year = String(d.year);
+    document.title = 'spotify ruined ' + year + ' | jordan ruined it';
+    document.getElementById('sr-year').textContent = year;
+    status.textContent = '';
+    if (!d.releases.length) { status.textContent = 'nothing ruined yet this year. give it time.'; return; }
 
-    // 1. intro (the page header)
-    status.textContent = 'a year of ruining other people’s songs.';
-
-    if (!d.releases.length) {
-      card('bone', [h('p', { class: 'lede', text: 'nothing ruined yet this year. give it time.' })]);
-      return finish();
-    }
+    // 1. summary (the photo and title are already in the page)
+    var sum = document.getElementById('sr-summary');
+    [[n(s.songs), s.songs === 1 ? 'song' : 'songs'], [n(d.releases.length), 'releases'], [n(d.artists.length), 'artists'], [n(s.minutes), 'minutes'],
+      plays && [(plays.total >= 1e6 ? (Math.floor(plays.total / 1e5) / 10) + 'm' : n(plays.total)), 'plays']].forEach(function (x) {
+      if (x) sum.appendChild(h('div', null, [h('dt', { text: x[1] }), h('dd', { text: x[0] })]));
+    });
 
     // 2. songs
-    card('bone', [
-      r(h('p', { class: 'kicker', text: 'this year jordan ruined' })),
-      r(h('p', { class: 'big' }, [count(s.songs), h('small', { text: s.songs === 1 ? 'song' : 'songs' })]), 1),
-      r(h('p', { class: 'lede', text: 'across ' + plural(d.releases.length, 'release') + ', for ' + plural(d.artists.length, 'artist') + '.' }), 2),
-    ]);
+    var band = h('div', { class: 'band' });
+    d.releases.slice(0, 12).forEach(function (r) { if (r.image) band.appendChild(img(r.image)); });
+    card('songs', 'dark', [inner([
+      h('h2', { text: 'this year jordan ruined' }),
+      h('p', { class: 'num', style: 'margin-top:5cqw' }, [count(s.songs)]),
+      h('p', { class: 'say', style: 'margin-top:3cqw', text: 'songs, across ' + plural(d.releases.length, 'release') }),
+    ]), band]);
 
     // 3. minutes
-    if (s.minutes) {
-      var hours = Math.round(s.minutes / 60);
-      card('coal', [
-        r(h('p', { class: 'kicker', text: 'time spent' })),
-        r(h('p', { class: 'big' }, [count(s.minutes), h('small', { text: 'minutes of finished music' })]), 1),
-        r(h('p', { class: 'lede', text: hours >= 4
-          ? 'that’s ' + plural(hours, 'hour') + '. enough to drive LA to vegas ' + (hours >= 8 ? plural(Math.floor(hours / 4), 'time') : 'and back') + ', listening to nothing else.'
-          : 'that’s ' + plural(hours, 'hour') + ' of music. not counting the 400 bounces it took to get there.' }), 2),
-      ]);
-    }
+    var longest = Math.max.apply(null, d.songs.map(function (t) { return t.durationMs || 0; })) || 1;
+    var wave = h('div', { class: 'wave', 'aria-hidden': 'true' });
+    d.songs.forEach(function (t, i) { wave.appendChild(h('i', { style: '--h:' + Math.max(3, Math.round((t.durationMs || 0) / longest * 100)) + '%;--d:' + i })); });
+    var hours = Math.round(s.minutes / 60);
+    card('minutes', 'light', [inner([
+      h('h2', { text: 'minutes of finished music' }),
+      h('p', { class: 'num', style: 'margin-top:5cqw' }, [count(s.minutes)]),
+      p('meta', (hours >= 4 ? 'about ' + plural(hours, 'hour') + ', enough to drive LA to vegas.' : 'about ' + plural(hours, 'hour') + '.') + ' each bar is a song, as tall as it is long.'),
+    ]), wave]);
+    deck.lastChild.querySelector('.meta').style.marginTop = '4cqw';
 
-    // 4. singles / eps / albums
-    var k = s.kinds || {};
+    // 4. what got ruined
+    var k = s.kinds || {}, units = h('div', { class: 'units', 'aria-hidden': 'true' });
+    ['album', 'ep', 'single'].forEach(function (kind) { for (var i = 0; i < (k[kind] || 0); i++) units.appendChild(h('i', { class: kind })); });
+    units.style.gridTemplateColumns = 'repeat(' + Math.max(8, Math.ceil(Math.sqrt(units.children.length * 2))) + ', 1fr)';   // wide enough to leave room for the counts
     var most = ['single', 'ep', 'album'].sort(function (a, b) { return (k[b] || 0) - (k[a] || 0); })[0];
-    card('paper', [
-      r(h('p', { class: 'kicker', text: 'what got ruined' })),
-      r(h('div', { class: 'trio' }, [
-        h('div', null, [h('b', null, [count(k.single)]), h('span', { text: k.single === 1 ? 'single' : 'singles' })]),
-        h('div', null, [h('b', null, [count(k.ep)]), h('span', { text: k.ep === 1 ? 'ep' : 'eps' })]),
-        h('div', null, [h('b', null, [count(k.album)]), h('span', { text: k.album === 1 ? 'album' : 'albums' })]),
-      ]), 1),
-      r(h('p', { class: 'lede', text: { single: 'mostly singles. commitment issues, but make it streaming.', ep: 'mostly eps. the perfect amount of commitment.', album: 'mostly full albums. respect.' }[most] }), 2),
-    ]);
+    card('formats', 'grey', [inner([
+      h('h2', { text: { single: 'mostly singles. commitment issues.', ep: 'mostly eps. just enough commitment.', album: 'mostly full albums. respect.' }[most] }),
+      h('div', { style: 'margin-top:6cqw' }, [units]),
+      h('div', { class: 'key push' }, [['single', 'singles'], ['ep', 'eps'], ['album', 'albums']].map(function (x) {
+        return h('div', { class: x[0] }, [h('b', null, [count(k[x[0]])]), h('span', null, [h('i'), k[x[0]] === 1 ? x[0] : x[1]])]);
+      })),
+    ])]);
 
-    // 5. top artists
-    if (s.topArtists && s.topArtists.length) {
-      var list = h('ol', { class: 'rank' });
-      s.topArtists.forEach(function (a) {
-        list.appendChild(h('li', null, [img(a.image), h('span', { class: 'name' }, [link(a.url, a.name)]), h('span', { class: 'count', text: plural(a.songs, 'song') })]));
-      });
-      card('ink', [
-        r(h('p', { class: 'kicker', text: 'most ruined artists' })),
-        r(h('p', { class: 'lede', style: 'margin-top:0', text: s.topArtists[0].name + ' came back ' + (s.topArtists[0].songs > 1 ? plural(s.topArtists[0].songs, 'time') : 'once') + '. some people never learn.' }), 1),
-        r(list, 2),
+    // 5. most ruined artists
+    var top = s.topArtists || [];
+    if (top.length) {
+      card('artists', 'dark', [
+        h('div', { class: 'one' }, [img(big(top[0].image)), h('div', null, [
+          p('unit', 'most ruined artist'),
+          h('h3', { class: 'push' }, [link(top[0].url, top[0].name)]),
+          h('p', { class: 'unit', style: 'margin-top:1.5cqw', text: plural(top[0].songs, 'song') + '. never learns.' }),
+        ])]),
+        h('ol', { class: 'list', start: '2' }, top.slice(1).map(function (a) {
+          return h('li', null, [img(a.image), h('b', { class: 'clip' }, [link(a.url, a.name)]), h('span', { text: plural(a.songs, 'song') })]);
+        })),
       ]);
     }
 
     // 6. busiest month
     var max = Math.max.apply(null, s.months || [0]);
     if (max > 0) {
-      var top = s.months.indexOf(max);
-      var bars = h('div', { class: 'bars', 'aria-hidden': 'true' });
-      var labels = h('div', { class: 'months', 'aria-hidden': 'true' });
-      s.months.forEach(function (v, i) {
-        var pct = Math.round((v / max) * 100) + '%';
-        bars.appendChild(h('div', { class: i === top ? 'top' : null, style: '--h:' + pct + ';--d:' + i }, [h('i'), h('b', { text: v ? String(v) : '' })]));
-        labels.appendChild(h('span', { text: MONTHS[i].charAt(0) }));
-      });
-      card('grey', [
-        r(h('p', { class: 'kicker', text: 'busiest month' })),
-        r(h('p', { class: 'big' }, [document.createTextNode(MONTHS[top]), h('small', { text: plural(max, 'release') + ' in one month' })]), 1),
-        r(bars, 2), r(labels, 2),
-        s.datedReleases ? r(h('p', { class: 'fine', text: s.fridays + ' of ' + s.datedReleases + ' came out on a friday. the other ' + (s.datedReleases - s.fridays) + ' were feeling rebellious.' }), 3) : null,
-      ]);
+      var at = s.months.indexOf(max);
+      card('month', 'plain', [inner([
+        h('h2', { text: 'busiest month' }),
+        h('p', { class: 'num', style: 'margin-top:4cqw;font-size:' + (MONTHS[at].length > 7 ? 18.4 : 25) + 'cqw;line-height:1', text: MONTHS[at] }),
+        h('p', { class: 'meta', style: 'margin-top:2cqw', text: plural(max, 'release') + '. ' + s.fridays + ' of the year’s ' + s.datedReleases + ' came out on a friday.' }),
+      ]), h('div', { class: 'bars', 'aria-hidden': 'true' }, s.months.map(function (v, i) {
+        return h('div', { class: i === at ? 'top' : null }, [v ? String(v) : '', h('i', { style: '--h:' + Math.round(v / max * 78) + '%;--d:' + i }), MONTHS[i].charAt(0)]);
+      }))]);
     }
 
     // 7. the big one
-    var big = s.biggest;
-    if (big) {
-      card('ink', [
-        r(h('p', { class: 'kicker', text: 'the big one' })),
-        r(h('div', { class: 'feature' }, [
-          img(big.image, big.name),
-          h('div', null, [
-            h('h3', null, [link(big.url, big.name)]),
-            h('p', { text: by(big.artists) + ' · ' + date(big.releaseDate) }),
-            h('p', { text: big.inPlaylist > 1 ? plural(big.inPlaylist, 'song') + ' from it got ruined.' : (big.totalTracks > 1 ? plural(big.totalTracks, 'track') + ' deep.' : 'one song. one shot.') }),
-          ]),
-        ]), 1),
-      ]);
+    var b = s.biggest;
+    if (b && b.image) {
+      card('the-big-one', 'full', [img(big(b.image), 'full'), h('div', { class: 'shade' }), inner([
+        h('p', { class: 'unit push', text: 'the big one' }),
+        h('h3', { style: 'margin-top:1.5cqw' }, [link(b.url, b.name)]),
+        h('p', { class: 'unit', style: 'margin-top:2.5cqw', text: by(b.artists) + '. ' + (b.inPlaylist > 1 ? plural(b.inPlaylist, 'song') + ', all ruined.' : 'one song, one shot.') }),
+      ])]);
     }
 
-    // 8. longest vs shortest
+    // 8. longest and shortest
     if (s.longest && s.shortest && s.longest.url !== s.shortest.url) {
-      card('bone', [
-        r(h('p', { class: 'kicker', text: 'longest vs shortest' })),
-        r(h('div', { class: 'pair' }, [song(s.longest, 'longest'), song(s.shortest, 'shortest')]), 1),
-        r(h('p', { class: 'fine', text: 'a ' + len(s.longest.durationMs - s.shortest.durationMs) + ' difference. both got the same amount of love. probably.' }), 2),
+      card('longest-shortest', 'light', [
+        h('div', { class: 'two', style: 'top:0' }, [img(big(s.longest.image)), img(big(s.shortest.image))]),
+        h('div', { class: 'duo', style: 'bottom:0' }, [['longest', s.longest], ['shortest', s.shortest]].map(function (x) {
+          return h('div', null, [p('meta', x[0]), h('b', { text: len(x[1].durationMs) }), h('h3', null, [link(x[1].url, x[1].title)]), p('meta clip', by(x[1].artists))]);
+        })),
       ]);
     }
 
-    // 9. fine print
-    card('coal', [
-      r(h('p', { class: 'kicker', text: 'the fine print' })),
-      r(h('div', { class: 'trio', style: 'grid-template-columns:1fr 1fr' }, [
-        h('div', null, [h('b', null, [count(s.explicit)]), h('span', { text: 'explicit songs. sorry mom.' })]),
-        h('div', null, [h('b', null, [count(s.collabs)]), h('span', { text: 'songs with 2+ artists. nobody ruins alone.' })]),
-      ]), 1),
+    // 9. the fine print
+    card('fine-print', 'grey', [
+      h('div', { class: 'half half--top' }, [h('p', { class: 'num' }, [count(s.explicit)]), p('say', (s.explicit === 1 ? 'explicit song.' : 'explicit songs.') + ' sorry mom.')]),
+      h('div', { class: 'half half--bottom' }, [h('p', { class: 'num' }, [count(s.collabs)]), p('say', 'songs with two or more artists. nobody ruins alone.')]),
     ]);
 
-    // 10. bookends
+    // 10. first and latest
     if (s.first && s.latest && s.first.url !== s.latest.url) {
-      card('paper', [
-        r(h('p', { class: 'kicker', text: 'bookends' })),
-        r(h('div', { class: 'pair' }, [release(s.first, 'first out'), release(s.latest, 'latest')]), 1),
+      card('first-latest', 'dark', [
+        h('div', { class: 'duo', style: 'top:0' }, [['first out', s.first], ['latest', s.latest]].map(function (x) {
+          return h('div', null, [p('meta', x[0]), h('b', { class: 'day', text: day(x[1].releaseDate) }), h('h3', null, [link(x[1].url, x[1].name)]), p('meta clip', by(x[1].artists))]);
+        })),
+        h('div', { class: 'two', style: 'bottom:0' }, [img(big(s.first.image)), img(big(s.latest.image))]),
       ]);
     }
 
-    // 11. plays (only if there's a snapshot for this year)
-    var p = playsData && playsData.tracks && (!playsData.year || playsData.year === d.year) ? playsData : null;
-    if (p) {
-      // The same recording on a single and an album shares one play count on Spotify, so count it once.
-      var total = 0, found = 0, played = [], seen = {};
-      var under = {}; (p.under1k || []).forEach(function (id) { under[id] = true; });
-      d.songs.forEach(function (t) {
-        var id = String(t.url).split('/track/')[1];
-        var v = p.tracks[t.url];
-        if (typeof v !== 'number') v = p.tracks[id];   // keys can be bare track IDs
-        if (typeof v === 'number') {
-          found++;
-          var key = t.title.toLowerCase() + '|' + v;
-          if (seen[key]) return;
-          seen[key] = true; total += v; played.push({ t: t, v: v });
-        } else if (under[id]) found++;
-      });
-      played.sort(function (a, b) { return b.v - a.v; });
-      var best = played[0] || null;
-      var runners = h('ol', { class: 'rank rank--plays' });
-      played.slice(1, 6).forEach(function (x) {
-        runners.appendChild(h('li', null, [img(x.t.image), h('span', { class: 'name' }, [link(x.t.url, x.t.title), h('small', { text: by(x.t.artists) })]), h('span', { class: 'count', text: n(x.v) + ' plays' })]));
-      });
-      if (found) {
-        card('ink', [
-          r(h('p', { class: 'kicker', text: found < d.songs.length ? 'plays we could find' : 'total plays' })),
-          r(h('p', { class: 'big' }, [count(total), h('small', { text: 'plays on spotify' })]), 1),
-          best ? r(h('p', { class: 'lede' }, ['most played: ', h('em', null, [link(best.t.url, best.t.title)]), ' by ' + by(best.t.artists) + ', ' + n(best.v) + ' plays.']), 2) : null,
-          runners.children.length ? r(h('p', { class: 'fine', style: 'letter-spacing:2px', text: 'runners-up' }), 3) : null,
-          runners.children.length ? r(runners, 3) : null,
-          r(h('p', { class: 'fine', style: '--d:4', text: (found >= d.songs.length ? 'all ' + d.songs.length + ' songs' : found + ' of ' + d.songs.length + ' songs') + ', ' + (p.asOf || 'recently') + '.'
-            + ((p.under1k || []).length ? ' ' + p.under1k.length + ' are still under 1,000 plays, so spotify keeps them a secret.' : '')
-            + ' songs out as both a single and on an album only count once.' }), 3),
-        ]);
-      }
+    // 11. plays
+    if (plays) {
+      card('plays', 'light', [inner([
+        h('h2', { text: plays.found >= d.songs.length ? 'total plays on spotify' : 'plays we could find' }),
+        h('p', { class: 'num num--long', style: 'margin-top:1.5cqw;' + (n(plays.total).length > 9 ? 'font-size:' + (184 / n(plays.total).length).toFixed(1) + 'cqw' : '') }, [count(plays.total)]),
+        h('ol', { class: 'plays push' }, plays.list.slice(0, 5).map(function (x) {
+          return h('li', null, [img(x.t.image), h('div', null, [h('b', { class: 'clip' }, [link(x.t.url, x.t.title)]), h('small', { class: 'clip', text: by(x.t.artists) })]), h('span', { text: n(x.v) })]);
+        })),
+        h('p', { class: 'meta', style: 'margin-top:3cqw', text: (plays.found >= d.songs.length ? '' : plays.found + ' of ' + d.songs.length + ' songs, ') + plays.asOf }),
+      ])]);
     }
 
-    // 12. every cover
-    var wall = h('div', { class: 'collage' });
-    d.releases.forEach(function (rel) {
-      var a = h('a', { href: rel.url, target: '_blank', rel: 'noopener', title: rel.name + ' — ' + by(rel.artists), 'aria-label': rel.name + ' — ' + by(rel.artists) });
-      if (rel.image) a.appendChild(h('img', { src: rel.image, alt: '', decoding: 'async' }));
-      wall.appendChild(a);
-    });
-    card('ink', [r(h('p', { class: 'kicker', text: 'the whole year' })), r(wall, 1)], 'card--wall');
+    // 12. the whole year: a square grid of covers with the title in the cells left over
+    var total = d.releases.length, side = Math.ceil(Math.sqrt(total + 6)), spare = side * side - total, w = 3, tall = 1;
+    for (var a = 3; a <= side; a++) for (var c = 1; c <= 4; c++) if (a * c <= spare && a * c > w * tall) { w = a; tall = c; }
+    var col = Math.floor((side - w) / 2) + 1, row = Math.floor((side - tall) / 2) + 1;
+    card('the-whole-year', 'dark', [h('div', { class: 'wall', style: '--k:' + side }, [
+      h('div', { class: 'title', style: 'grid-area:' + row + '/' + col + '/span ' + tall + '/span ' + w }, [h('h2', { text: 'the whole year' }), p('meta', plural(total, 'release'))]),
+    ].concat(d.releases.map(function (r) {
+      return h('a', { href: r.url, target: '_blank', rel: 'noopener', title: r.name, 'aria-label': r.name + ', ' + by(r.artists) }, [r.image ? img(r.image) : null]);
+    })))]);
 
     // 13. everyone
-    var everyone = h('p', { class: 'everyone' });
-    window.ruinedRenderArtists(everyone, d.artists, d.artistUrls);
-    card('bone', [
-      r(h('p', { class: 'kicker', text: 'everyone who got ruined' })),
-      r(h('p', { class: 'lede', style: 'margin-top:0', text: 'thank you, all ' + d.artists.length + ' of you.' }), 1),
-      r(everyone, 2),
-    ]);
+    var everyone = h('p', { class: 'everyone push' });
+    d.artists.forEach(function (name, i) {
+      if (i) everyone.appendChild(document.createTextNode(', '));
+      everyone.appendChild(link((d.artistUrls || {})[name], name));
+    });
+    var chars = d.artists.join(', ').length;
+    everyone.style.fontSize = Math.min(7, Math.max(3, Math.sqrt(9900 / chars))).toFixed(2) + 'cqw';
+    card('everyone', 'plain', [inner([h('h2', { text: 'thank you, all ' + d.artists.length + ' of you' }), everyone])]);
 
-    finish();
-  }
+    // 14. outro
+    card('outro', 'dark sq--outro', [inner([
+      h('img', { class: 'sword', src: '/assets/icon.svg', alt: '' }),
+      h('h2', { class: 'push', text: 'see you next year' }),
+      h('p', { class: 'say', style: 'margin-top:5cqw' }, ['want yours ruined? ', h('a', { href: 'mailto:jordan@ruined.us', text: 'jordan@ruined.us' })]),
+    ])]);
 
-  function song(t, label) {
-    return h('figure', null, [img(t.image, t.title), h('p', { class: 'when', text: label }), h('span', { class: 'len', text: len(t.durationMs) }),
-      h('h3', null, [link(t.url, t.title)]), h('p', { text: by(t.artists) })]);
-  }
-  function release(rel, label) {
-    return h('figure', null, [img(rel.image, rel.name), h('p', { class: 'when', text: label + ' · ' + date(rel.releaseDate) }),
-      h('h3', null, [link(rel.url, rel.name)]), h('p', { text: by(rel.artists) })]);
-  }
-
-  function finish() {
-    card('ink', [
-      r(h('p', { class: 'kicker', text: 'that’s a wrap' })),
-      r(h('p', { class: 'big', text: 'see you next year.' }), 1),
-      r(h('p', { class: 'lede', text: 'want yours ruined?' }), 2),
-      r(h('a', { class: 'btn', href: 'mailto:jordan@ruined.us', text: 'email' }), 3),
-    ], 'card--outro');
+    addSaving(year);
     watch();
   }
 
-  // ---------- motion: reveal cards and count numbers up as they scroll in ----------
-  function watch() {
-    var cards = main.querySelectorAll('.card');
-    if (!('IntersectionObserver' in window) || reduce) {
-      cards.forEach(function (c) { c.classList.add('is-in'); });
-      main.querySelectorAll('[data-count]').forEach(function (el) { el.textContent = n(el.getAttribute('data-count')); });
-      return;
-    }
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (e) {
-        if (!e.isIntersecting) return;
-        e.target.classList.add('is-in');
-        e.target.querySelectorAll('[data-count]').forEach(up);
-        io.unobserve(e.target);
+  // ---------- saving cards as 1080 x 1080 images ----------
+  var tools = null, fontCss = null;
+  function script(src) {
+    return new Promise(function (ok, no) { var s = h('script', { src: src }); s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+  }
+  function getTools() {
+    if (!tools) tools = Promise.all([
+      script('/assets/vendor/save-cards.js'),
+      fetch('/assets/fonts/playfair-display-latin-400-normal.woff2').then(function (res) { return res.blob(); }).then(function (blob) {
+        return new Promise(function (ok) { var f = new FileReader(); f.onload = function () { ok(f.result); }; f.readAsDataURL(blob); });
+      }).then(function (data) { fontCss = "@font-face{font-family:'Playfair Display';font-weight:400;src:url(" + data + ") format('woff2')}"; }),
+    ]).catch(function (e) { tools = null; throw e; });
+    return tools;
+  }
+  function picture(cardEl) {
+    var host = h('div', { style: 'position:fixed;left:-2000px;top:0;width:540px' });
+    var copy = cardEl.cloneNode(true);
+    copy.classList.add('still', 'is-in');
+    copy.querySelectorAll('[data-count]').forEach(function (el) { el.textContent = n(el.getAttribute('data-count')); });
+    host.appendChild(copy);
+    document.body.appendChild(host);
+    var opts = { width: 540, height: 540, pixelRatio: 2, fontEmbedCSS: fontCss };
+    return Promise.all([].map.call(copy.querySelectorAll('img'), function (i) { return i.decode().catch(function () {}); }))
+      .then(function () { return window.htmlToImage.toBlob(copy, opts); })
+      .then(function () { return window.htmlToImage.toBlob(copy, opts); })   // Safari only draws pictures from the second pass on
+      .then(function (blob) { host.remove(); return blob; }, function (e) { host.remove(); throw e; });
+  }
+  function download(blob, name) {
+    var a = h('a', { href: URL.createObjectURL(blob), download: name });
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+  }
+  // On a phone, hand the pictures to the share sheet (save to photos, or straight to instagram).
+  function hand(files, fallback) {
+    var touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    if (!touch || !navigator.canShare || !navigator.canShare({ files: files })) return Promise.resolve(fallback());
+    return navigator.share({ files: files }).catch(function (e) { if (e.name !== 'AbortError') return fallback(); });
+  }
+  function addSaving(year) {
+    var cards = [].slice.call(deck.querySelectorAll('.sq'));
+    var fileName = function (c) { return 'spotify-ruined-' + year + '-' + String(cards.indexOf(c) + 1).padStart(2, '0') + '-' + c.getAttribute('data-name') + '.png'; };
+    cards.forEach(function (c) {
+      var btn = h('button', { class: 'save', type: 'button', text: 'save image', 'aria-label': 'save image: ' + c.getAttribute('data-name').replace(/-/g, ' ') });
+      btn.addEventListener('click', function () {
+        btn.disabled = true; btn.textContent = 'saving…';
+        getTools().then(function () { return picture(c); }).then(function (blob) { return hand([new File([blob], fileName(c), { type: 'image/png' })], function () { download(blob, fileName(c)); }); })
+          .then(function () { btn.textContent = 'save image'; })
+          .catch(function () { btn.textContent = 'didn’t save, try again'; }).then(function () { btn.disabled = false; });
       });
+      c.parentNode.appendChild(btn);
+    });
+    saveAll.hidden = false;
+    saveAll.addEventListener('click', function () {
+      saveAll.disabled = true;
+      getTools().then(function () {
+        var files = [];
+        return cards.reduce(function (chain, c, i) {
+          return chain.then(function () { status.textContent = 'saving ' + (i + 1) + ' of ' + cards.length + '…'; return picture(c); })
+            .then(function (blob) { files.push(new File([blob], fileName(c), { type: 'image/png' })); });
+        }, Promise.resolve()).then(function () {
+          return hand(files, function () {
+            var zip = new window.JSZip();
+            files.forEach(function (f) { zip.file(f.name, f); });
+            return zip.generateAsync({ type: 'blob' }).then(function (blob) { download(blob, 'spotify-ruined-' + year + '.zip'); });
+          });
+        });
+      }).then(function () { status.textContent = cards.length + ' images, 1080 × 1080, numbered in posting order.'; })
+        .catch(function () { status.textContent = 'that didn’t save. try again, or save cards one at a time.'; })
+        .then(function () { saveAll.disabled = false; });
+    });
+  }
+
+  // ---------- motion ----------
+  function watch() {
+    var cards = deck.querySelectorAll('.sq');
+    function show(c) { c.classList.add('is-in'); c.querySelectorAll('[data-count]').forEach(up); }
+    if (!('IntersectionObserver' in window) || reduce) { cards.forEach(function (c) { c.classList.add('is-in'); c.querySelectorAll('[data-count]').forEach(function (el) { el.textContent = n(el.getAttribute('data-count')); }); }); return; }
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) { if (e.isIntersecting) { show(e.target); io.unobserve(e.target); } });
     }, { threshold: 0.3 });
     cards.forEach(function (c) { io.observe(c); });
   }
   function up(el) {
-    var to = Number(el.getAttribute('data-count')) || 0;
-    var t0 = null, dur = Math.min(1600, 500 + to * 4);
-    function step(ts) {
+    var to = Number(el.getAttribute('data-count')) || 0, t0 = null, dur = Math.min(1400, 400 + to * 4);
+    requestAnimationFrame(function step(ts) {
       if (!t0) t0 = ts;
       var k = Math.min(1, (ts - t0) / dur);
       el.textContent = n(Math.round(to * (1 - Math.pow(1 - k, 3))));
       if (k < 1) requestAnimationFrame(step);
-    }
-    requestAnimationFrame(step);
+    });
   }
 
   load(arrivedFresh());

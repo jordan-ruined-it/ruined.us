@@ -22,6 +22,12 @@
   Cache-Control: public, max-age=0, must-revalidate
 /assets/ruined.css
   Cache-Control: public, max-age=0, must-revalidate
+/assets/fonts/*
+  Cache-Control: public, max-age=86400
+/assets/vendor/*
+  Cache-Control: public, max-age=86400
+/assets/jordan.jpg
+  Cache-Control: public, max-age=86400
 /assets/ruined-plays.json
   Cache-Control: public, max-age=0, must-revalidate
 
