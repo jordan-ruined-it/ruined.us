@@ -136,7 +136,7 @@
         h('div', { class: 'one' }, [img(big(top[0].image)), h('div', null, [
           p('unit', 'most ruined artist'),
           h('h3', { class: 'push' }, [link(top[0].url, top[0].name)]),
-          h('p', { class: 'unit', style: 'margin-top:1.5cqw', text: plural(top[0].songs, 'song') + '. never learns.' }),
+          h('p', { class: 'unit', style: 'margin-top:1.5cqw', text: plural(top[0].songs, 'song') + '. i guess they never learn.' }),
         ])]),
         h('ol', { class: 'list', start: '2' }, top.slice(1).map(function (a) {
           return h('li', null, [img(a.image), h('b', { class: 'clip' }, [link(a.url, a.name)]), h('span', { text: plural(a.songs, 'song') })]);
@@ -151,7 +151,7 @@
       card('month', 'plain', [inner([
         h('h2', { text: 'busiest month' }),
         h('p', { class: 'num', style: 'margin-top:4cqw;font-size:' + (MONTHS[at].length > 7 ? 18.4 : 25) + 'cqw;line-height:1', text: MONTHS[at] }),
-        h('p', { class: 'meta', style: 'margin-top:2cqw', text: plural(max, 'release') + '. ' + s.fridays + ' of the year’s ' + s.datedReleases + ' came out on a friday.' }),
+        h('p', { class: 'meta', style: 'margin-top:2cqw', text: plural(max, 'release') }),
       ]), h('div', { class: 'bars', 'aria-hidden': 'true' }, s.months.map(function (v, i) {
         return h('div', { class: i === at ? 'top' : null }, [v ? String(v) : '', h('i', { style: '--h:' + Math.round(v / max * 78) + '%;--d:' + i }), MONTHS[i].charAt(0)]);
       }))]);
@@ -180,7 +180,7 @@
     // 9. the fine print
     card('fine-print', 'grey', [
       h('div', { class: 'half half--top' }, [h('p', { class: 'num' }, [count(s.explicit)]), p('say', (s.explicit === 1 ? 'explicit song.' : 'explicit songs.') + ' sorry mom.')]),
-      h('div', { class: 'half half--bottom' }, [h('p', { class: 'num' }, [count(s.collabs)]), p('say', 'songs with two or more artists. nobody ruins alone.')]),
+      h('div', { class: 'half half--bottom' }, [h('p', { class: 'num' }, [count(s.collabs)]), p('say', 'songs with two or more artists. it’s better to be ruined with friends.')]),
     ]);
 
     // 10. first and latest
@@ -223,7 +223,7 @@
     });
     var chars = d.artists.join(', ').length;
     everyone.style.fontSize = Math.min(7, Math.max(3, Math.sqrt(9900 / chars))).toFixed(2) + 'cqw';
-    card('everyone', 'plain', [inner([h('h2', { text: 'thank you, all ' + d.artists.length + ' of you' }), everyone])]);
+    card('everyone', 'plain', [inner([h('h2', { text: plural(d.artists.length, 'artist') + ' ruined this year' }), everyone])]);
 
     // 14. outro
     card('outro', 'dark sq--outro', [inner([
